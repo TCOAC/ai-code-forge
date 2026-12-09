@@ -1,12 +1,13 @@
-package com.yuanxin.aicodeforge.core;
+package com.yuanxin.aicodeforge.core.parser;
 
 import com.yuanxin.aicodeforge.ai.model.HtmlCodeResult;
 import com.yuanxin.aicodeforge.ai.model.MultiFileCodeResult;
+import com.yuanxin.aicodeforge.model.enums.CodeGenTypeEnum;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-class CodeParserTest {
+class CodeParserExecutorTest {
 
     @Test
     void parseHtmlCode() {
@@ -25,7 +26,7 @@ class CodeParserTest {
                 ```
                 随便写一段描述
                 """;
-        HtmlCodeResult result = CodeParser.parseHtmlCode(codeContent);
+        HtmlCodeResult result = (HtmlCodeResult) CodeParserExecutor.executeParser(codeContent, CodeGenTypeEnum.HTML);
         assertNotNull(result);
         assertNotNull(result.getHtmlCode());
     }
@@ -58,7 +59,7 @@ class CodeParserTest {
                 ```
                 文件创建完成！
                 """;
-        MultiFileCodeResult result = CodeParser.parseMultiFileCode(codeContent);
+        MultiFileCodeResult result = (MultiFileCodeResult) CodeParserExecutor.executeParser(codeContent, CodeGenTypeEnum.MULTI_FILE);
         assertNotNull(result);
         assertNotNull(result.getHtmlCode());
         assertNotNull(result.getCssCode());

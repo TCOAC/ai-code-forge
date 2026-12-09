@@ -1,4 +1,4 @@
-package com.yuanxin.aicodeforge.ratelimter.config;
+package com.yuanxin.aicodeforge.ratelimit.config;
 
 import org.redisson.Redisson;
 import org.redisson.api.RedissonClient;

@@ -1,10 +1,10 @@
-package com.yuanxin.aicodeforge.ratelimter.aspect;
+package com.yuanxin.aicodeforge.ratelimit.aspect;
 
 import com.yuanxin.aicodeforge.exception.BusinessException;
 import com.yuanxin.aicodeforge.exception.ErrorCode;
-import com.yuanxin.aicodeforge.innerservice.InnerUserService;
 import com.yuanxin.aicodeforge.model.entity.User;
-import com.yuanxin.aicodeforge.ratelimter.annotation.RateLimit;
+import com.yuanxin.aicodeforge.ratelimit.annotation.RateLimit;
+import com.yuanxin.aicodeforge.service.UserService;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +33,9 @@ public class RateLimitAspect {
 
     @Resource
     private RedissonClient redissonClient;
+
+    @Resource
+    private UserService userService;
 
     @Before("@annotation(rateLimit)")
     public void doBefore(JoinPoint point, RateLimit rateLimit) {
@@ -77,7 +80,7 @@ public class RateLimitAspect {
                     ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
                     if (attributes != null) {
                         HttpServletRequest request = attributes.getRequest();
-                        User loginUser = InnerUserService.getLoginUser(request);
+                        User loginUser = userService.getLoginUser(request);
                         keyBuilder.append("user:").append(loginUser.getId());
                     } else {
                         // 无法获取请求上下文，使用IP限流

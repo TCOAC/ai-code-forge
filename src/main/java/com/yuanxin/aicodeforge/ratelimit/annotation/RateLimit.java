@@ -1,6 +1,6 @@
-package com.yuanxin.aicodeforge.ratelimter.annotation;
+package com.yuanxin.aicodeforge.ratelimit.annotation;
 
-import com.yuanxin.aicodeforge.ratelimter.enums.RateLimitType;
+import com.yuanxin.aicodeforge.ratelimit.enums.RateLimitType;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;

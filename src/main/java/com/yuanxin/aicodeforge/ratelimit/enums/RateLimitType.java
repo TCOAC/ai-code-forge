@@ -1,4 +1,4 @@
-package com.yuanxin.aicodeforge.ratelimter.enums;
+package com.yuanxin.aicodeforge.ratelimit.enums;
 
 public enum RateLimitType {
     
