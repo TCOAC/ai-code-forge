@@ -77,3 +77,7 @@ knife4j:
 # 部署路径
 code:
   deploy-host: http://<Your IP>/dist
+# 对话记忆
+app:
+  chat-memory:
+    ttl-seconds: 604800

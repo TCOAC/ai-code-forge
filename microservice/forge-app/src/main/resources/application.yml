@@ -86,3 +86,8 @@ dubbo:
     timeout: 120000
   provider:
     timeout: 120000
+# 对话记忆
+app:
+  chat-memory:
+    # Redis 中对话记忆的过期时间（秒），默认 7 天
+    ttl-seconds: 604800

@@ -59,6 +59,17 @@ public class AiCodeGeneratorServiceFactory {
             .build();
 
     /**
+     * 对话记忆缓存，与服务实例缓存同寿命，保证同一 appId 共用一份记忆
+     */
+    private final Cache<Long, MessageWindowChatMemory> memoryCache = Caffeine.newBuilder()
+            .maximumSize(1000)
+            .expireAfterWrite(Duration.ofMinutes(30))
+            .expireAfterAccess(Duration.ofMinutes(10))
+            .build();
+
+    private static final int MAX_MEMORY_MESSAGES = 20;
+
+    /**
      * 根据 appId 获取服务（为了兼容老逻辑）
      *
      * @param appId
@@ -77,7 +88,25 @@ public class AiCodeGeneratorServiceFactory {
      */
     public AiCodeGeneratorService getAiCodeGeneratorService(long appId, CodeGenTypeEnum codeGenType) {
         String cacheKey = buildCacheKey(appId, codeGenType);
-        return serviceCache.get(cacheKey, key -> createAiCodeGeneratorService(appId, codeGenType));
+        AiCodeGeneratorService service = serviceCache.get(cacheKey, key -> createAiCodeGeneratorService(appId, codeGenType));
+        reloadMemoryIfLost(appId);
+        return service;
+    }
+
+    /**
+     * Redis 中的记忆可能先于服务实例过期或被清空，
+     * 命中缓存时检查一次，丢失则从数据库回填，保证多轮上下文不中断
+     */
+    private void reloadMemoryIfLost(long appId) {
+        MessageWindowChatMemory memory = memoryCache.getIfPresent(appId);
+        if (memory == null) {
+            return;
+        }
+        synchronized (memory) {
+            if (redisChatMemoryStore.getMessages(appId).isEmpty()) {
+                chatHistoryService.loadChatHistoryToMemory(appId, memory, MAX_MEMORY_MESSAGES);
+            }
+        }
     }
 
     /**
@@ -89,15 +118,18 @@ public class AiCodeGeneratorServiceFactory {
      */
     private AiCodeGeneratorService createAiCodeGeneratorService(long appId, CodeGenTypeEnum codeGenType) {
         log.info("为 appId: {} 创建新的 AI 服务实例", appId);
-        // 根据 appId 构建独立的对话记忆
-        MessageWindowChatMemory chatMemory = MessageWindowChatMemory
-                .builder()
-                .id(appId)
-                .chatMemoryStore(redisChatMemoryStore)
-                .maxMessages(20)
-                .build();
-        // 从数据库中加载对话历史到记忆中
-        chatHistoryService.loadChatHistoryToMemory(appId, chatMemory, 20);
+        // 根据 appId 构建独立的对话记忆，同一 appId 的不同生成类型共用
+        MessageWindowChatMemory chatMemory = memoryCache.get(appId, id -> {
+            MessageWindowChatMemory memory = MessageWindowChatMemory
+                    .builder()
+                    .id(id)
+                    .chatMemoryStore(redisChatMemoryStore)
+                    .maxMessages(MAX_MEMORY_MESSAGES)
+                    .build();
+            // 从数据库中加载对话历史到记忆中
+            chatHistoryService.loadChatHistoryToMemory(id, memory, MAX_MEMORY_MESSAGES);
+            return memory;
+        });
         return switch (codeGenType) {
             // Vue 项目生成，使用工具调用和推理模型
             case VUE_PROJECT -> {

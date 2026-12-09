@@ -36,6 +36,9 @@ import java.util.List;
 @Slf4j
 public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatHistory> implements ChatHistoryService {
 
+    // 与流式处理器写入失败记录时的前缀保持一致
+    private static final String AI_ERROR_PREFIX = "AI回复失败: ";
+
     @Resource
     @Lazy
     private AppService appService;
@@ -110,10 +113,13 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
             for (ChatHistory history : historyList) {
                 if (ChatHistoryMessageTypeEnum.USER.getValue().equals(history.getMessageType())) {
                     chatMemory.add(UserMessage.from(history.getMessage()));
-                } else if (ChatHistoryMessageTypeEnum.AI.getValue().equals(history.getMessageType())) {
+                    loadedCount++;
+                } else if (ChatHistoryMessageTypeEnum.AI.getValue().equals(history.getMessageType())
+                        && !history.getMessage().startsWith(AI_ERROR_PREFIX)) {
+                    // 失败记录只用于前端展示，回填时跳过，避免污染上下文
                     chatMemory.add(AiMessage.from(history.getMessage()));
+                    loadedCount++;
                 }
-                loadedCount++;
             }
             log.info("成功为 appId: {} 加载 {} 条历史消息", appId, loadedCount);
             return loadedCount;
