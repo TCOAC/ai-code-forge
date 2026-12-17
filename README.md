@@ -72,6 +72,10 @@ npm run dev
 
 浏览器访问 `http://localhost:5173`，注册账号后即可创建应用。接口文档见 `http://localhost:8123/api/doc.html`。
 
+## 本地查看部署结果
+
+从项目根目录启动单体后端，再另开终端执行 `npm --prefix frontend run serve:deploy`。在应用对话页点击部署后，使用返回的链接访问已发布快照。服务仅监听 `127.0.0.1:8181`，读取 `tmp/code_deploy/<六位部署码>/`，无需安装 Nginx。只在本机预览可信的生成内容。生产环境请同时配置后端 `CODE_DEPLOY_HOST` 与前端 `VITE_DEPLOY_DOMAIN` 为独立静态站点地址。
+
 ## 微服务版
 
 先启动 Nacos（默认 `127.0.0.1:8848`），再依次启动 `forge-user`、`forge-app`、`forge-screenshot` 三个服务，服务间通过 Dubbo 调用。各模块配置见对应 `application.yml`，数据库与单体版共用。
