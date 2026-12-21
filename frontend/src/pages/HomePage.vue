@@ -88,7 +88,7 @@ const loadMyApps = async () => {
 
     if (res.data.code === 0 && res.data.data) {
       myApps.value = res.data.data.records || []
-      myAppsPage.total = res.data.data.totalRow || 0
+      myAppsPage.total = Number(res.data.data.totalRow ?? 0)
     }
   } catch (error) {
     console.error('加载我的应用失败：', error)
@@ -107,7 +107,7 @@ const loadFeaturedApps = async () => {
 
     if (res.data.code === 0 && res.data.data) {
       featuredApps.value = res.data.data.records || []
-      featuredAppsPage.total = res.data.data.totalRow || 0
+      featuredAppsPage.total = Number(res.data.data.totalRow ?? 0)
     }
   } catch (error) {
     console.error('加载精选应用失败：', error)

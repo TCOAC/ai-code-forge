@@ -1,0 +1,9 @@
+# Only for tests/model_fixture.py
+langchain4j:
+  open-ai:
+    chat-model: &local
+      base-url: http://127.0.0.1:18124/v1
+      api-key: mock-only
+    streaming-chat-model: *local
+    reasoning-streaming-chat-model: *local
+    routing-chat-model: *local

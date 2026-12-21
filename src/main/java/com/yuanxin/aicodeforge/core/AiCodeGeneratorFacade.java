@@ -126,7 +126,10 @@ public class AiCodeGeneratorFacade {
                     .onCompleteResponse((ChatResponse response) -> {
                         // 执行 Vue 项目构建（同步执行，确保预览时项目已就绪）
                         String projectPath = AppConstant.CODE_OUTPUT_ROOT_DIR + "/vue_project_" + appId;
-                        vueProjectBuilder.buildProject(projectPath);
+                        if (!vueProjectBuilder.buildProject(projectPath)) {
+                            sink.error(new BusinessException(ErrorCode.SYSTEM_ERROR, "Vue 构建失败，请检查项目文件与 npm 依赖"));
+                            return;
+                        }
                         sink.complete();
                     })
                     .onError((Throwable error) -> {
@@ -161,7 +164,8 @@ public class AiCodeGeneratorFacade {
                 File saveDir = CodeFileSaverExecutor.executeSaver(parsedResult, codeGenType, appId);
                 log.info("保存成功，目录为：{}", saveDir.getAbsolutePath());
             } catch (Exception e) {
-                log.error("保存失败: {}", e.getMessage());
+                log.error("生成代码保存失败", e);
+                throw new BusinessException(ErrorCode.SYSTEM_ERROR, "生成代码未保存，请重试");
             }
         });
     }

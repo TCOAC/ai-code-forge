@@ -39,7 +39,9 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
 
 ### 启用 AI 生成
 
-在已被 Git 忽略的 `src/main/resources/application-local.yml` 中合并以下配置，将占位值换成本人的密钥并重启后端。注册、登录和应用列表无需调用模型。
+单体版支持直接读取环境变量 `DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY` 和可选的 `PEXELS_API_KEY`。缺少模型配置时，创建应用会显示需要配置的服务。修改后重启后端。
+
+也可在已被 Git 忽略的 `src/main/resources/application-local.yml` 中合并以下配置，将占位值换成本人的密钥并重启后端。注册、登录和应用列表无需调用模型。
 
 ```yaml
 langchain4j:
@@ -58,16 +60,23 @@ Pexels 配图和 COS 封面上传另需对应的服务配置。接口文档位�
 
 ## 本地查看部署结果
 
+如需在本机生成应用封面，可在启动单体后端之前设置 `$env:CODE_LOCAL_BROWSER = 'C:\Program Files\Google\Chrome\Application\chrome.exe'`。本地模式只截取 `http://127.0.0.1:8181/` 下的六位部署码页面，图片保存在 `tmp/code_output/covers/`。不设置该变量时走 Selenium 和 COS。
+
 从项目根目录启动单体后端，再另开终端执行 `npm --prefix frontend run serve:deploy`。在应用对话页点击部署后，使用返回的链接访问已发布快照。服务仅监听 `127.0.0.1:8181`，读取 `tmp/code_deploy/<六位部署码>/`，无需安装 Nginx。只在本机预览可信的生成内容。生产环境请同时配置后端 `CODE_DEPLOY_HOST` 与前端 `VITE_DEPLOY_DOMAIN` 为独立静态站点地址。
 
 ## 微服务版
 
-先启动 Nacos（默认 `127.0.0.1:8848`），再依次启动 `forge-user`、`forge-app`、`forge-screenshot` 三个服务，服务间通过 Dubbo 调用。各模块配置见对应 `application.yml`，数据库与单体版共用。
+先启动 MySQL、Redis 和 Nacos（默认 `127.0.0.1:8848`）。在各服务的本地配置中设置连接信息，用户服务与应用服务共用数据库及 Redis 会话。默认用户服务与单体后端都占用 8124，同时使用时请另设端口。
 
-```bash
-cd microservice
-../mvnw -pl forge-user -am spring-boot:run
+在 `microservice/` 执行 `mvn.cmd -DskipTests install`，再用三个终端分别启动以下模块。先启动用户与截图服务，最后启动应用服务。
+
+```powershell
+mvn.cmd -pl forge-user spring-boot:run
+mvn.cmd -pl forge-screenshot spring-boot:run
+mvn.cmd -pl forge-app spring-boot:run
 ```
+
+默认 HTTP 端口依次为 8124、8127、8125。前端使用单体代理，需要分服务接入时将 `/api/user` 转发至用户服务，其余应用接口转发至应用服务。
 
 ## 监控
 
@@ -80,3 +89,16 @@ cd microservice
 ```
 
 测试覆盖代码解析、文件保存、工作流编排与截图工具；涉及真实模型调用的用例需先在配置中填入可用 key。
+
+### 本地生成流程测试
+
+在测试数据库上运行。脚本会创建账号、应用、生成文件和部署快照。只在本机启动，使用固定的模型响应，验证生成与发布流程。测试不衡量模型输出质量。
+
+1. 保持 MySQL、Redis 和静态部署服务（8181）运行。安装 Python 依赖 `python -m pip install requests`。
+2. 在项目根目录执行 `python tests/model_fixture.py`，本地模型接口监听 18124。
+3. 在另一个终端设置与前文相同的数据库、Redis 和 `CODE_LOCAL_BROWSER`，再执行下面的启动命令。确认后端使用 8125，关闭占用该端口的微服务。
+4. 在第三个终端执行 `python tests/generation_smoke.py`。测试 HTML 多轮修改、多文件生成、Vue 工具写入和 npm 构建，并检查历史、预览、ZIP、部署链接及封面。首次安装 Vue 依赖需访问 npm。结束后分别按 Ctrl+C 关闭临时服务。
+
+```powershell
+mvn.cmd spring-boot:run '-Dspring-boot.run.arguments=--spring.config.additional-location=file:./tests/fixture.yml --server.port=8125 --server.address=127.0.0.1'
+```

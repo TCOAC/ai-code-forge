@@ -82,7 +82,13 @@ public class AppController {
                                 .event("done")
                                 .data("")
                                 .build()
-                ));
+                ))
+                .onErrorResume(error -> {
+                    String detail = error instanceof BusinessException ? error.getMessage()
+                            : "生成中断，请检查模型配置、输出和构建日志";
+                    return Flux.just(ServerSentEvent.<String>builder().event("business-error")
+                            .data(JSONUtil.toJsonStr(Map.of("message", detail))).build());
+                });
     }
 
     /**

@@ -58,6 +58,24 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
     @Value("${code.deploy-host:http://127.0.0.1:8181}")
     private String deployHost;
 
+    @Value("${langchain4j.open-ai.routing-chat-model.api-key:}")
+    private String routingKey;
+
+    @Value("${langchain4j.open-ai.streaming-chat-model.api-key:}")
+    private String streamingKey;
+
+    @Value("${langchain4j.open-ai.reasoning-streaming-chat-model.api-key:}")
+    private String reasoningKey;
+
+    private static boolean configured(String key) {
+        return StrUtil.isNotBlank(key) && !"<Your API Key>".equals(key.trim());
+    }
+
+    private void requireGenerator(CodeGenTypeEnum type) {
+        ThrowUtils.throwIf(!configured(type == CodeGenTypeEnum.VUE_PROJECT ? reasoningKey : streamingKey),
+                ErrorCode.OPERATION_ERROR, "生成模型未配置，请设置 DEEPSEEK_API_KEY 或本地兼容模型");
+    }
+
     @Resource
     private UserService userService;
 
@@ -97,6 +115,7 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         if (codeGenTypeEnum == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "应用代码生成类型错误");
         }
+        requireGenerator(codeGenTypeEnum);
         // 5. 在调用 AI 前，先保存用户消息到数据库中
         chatHistoryService.addChatMessage(appId, message, ChatHistoryMessageTypeEnum.USER.getValue(), loginUser.getId());
         // 6. 设置监控上下文（用户 ID 和应用 ID）
@@ -128,8 +147,13 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         // 应用名称暂时为 initPrompt 前 12 位
         app.setAppName(initPrompt.substring(0, Math.min(initPrompt.length(), 12)));
         // 使用 AI 智能选择代码生成类型（多例模式）
+        ThrowUtils.throwIf(!configured(routingKey), ErrorCode.OPERATION_ERROR,
+                "路由模型未配置，请设置 DASHSCOPE_API_KEY 或本地兼容模型");
+        ThrowUtils.throwIf(!configured(streamingKey) && !configured(reasoningKey), ErrorCode.OPERATION_ERROR,
+                "生成模型未配置，请设置 DEEPSEEK_API_KEY 或本地兼容模型");
         AiCodeGenTypeRoutingService aiCodeGenTypeRoutingService = aiCodeGenTypeRoutingServiceFactory.createAiCodeGenTypeRoutingService();
         CodeGenTypeEnum selectedCodeGenType = aiCodeGenTypeRoutingService.routeCodeGenType(initPrompt);
+        requireGenerator(selectedCodeGenType);
         app.setCodeGenType(selectedCodeGenType.getValue());
         // 插入数据库
         boolean result = this.save(app);
@@ -208,7 +232,13 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         // 使用虚拟线程并执行
         Thread.startVirtualThread(() -> {
             // 调用截图服务生成截图并上传
-            String screenshotUrl = screenshotService.generateAndUploadScreenshot(appUrl);
+            String screenshotUrl;
+            try {
+                screenshotUrl = screenshotService.generateAndUploadScreenshot(appUrl);
+            } catch (Exception ex) {
+                log.warn("应用 {} 已发布，生成封面失败", appId, ex);
+                return;
+            }
             // 更新数据库的封面
             App updateApp = new App();
             updateApp.setId(appId);
