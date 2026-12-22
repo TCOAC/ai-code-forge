@@ -54,9 +54,9 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
 
 ### 启用 AI 生成
 
-按 [README 的 API 配置](README.md#api-配置)设置四个模型的地址、名称和密钥。使用百炼示例时，在启动后端的终端设置 `DASHSCOPE_API_KEY`。修改配置后重启后端。注册、登录和查看应用列表无需调用模型。
+按 [README 的 API 配置](README.md#api-配置)设置北京地域 `DASHSCOPE_API_KEY`，重启后端。路由、对话和代码生成已默认使用百炼。登录和查看应用列表无需密钥。
 
-如需分别使用 DeepSeek 和百炼，请按 [DeepSeek 当前模型列表](https://api-docs.deepseek.com/zh-cn/)和[百炼模型下线记录](https://help.aliyun.com/zh/model-studio/model-depreciation)更新旧模型名称，并为每个服务配置对应的端点与密钥。单体版接口文档位于 http://127.0.0.1:8124/api/doc.html 。
+单体版接口文档位于 http://127.0.0.1:8124/api/doc.html 。
 
 ## 本地查看部署结果
 

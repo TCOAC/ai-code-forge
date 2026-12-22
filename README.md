@@ -20,41 +20,16 @@
 <details>
 <summary>配置百炼并生成第一个应用</summary>
 
-**1. 配置后端。** 在仓库根目录创建 `config/application-local.yml`，已有文件请合并。该路径已被 Git 忽略。以下示例同时覆盖默认路由、普通对话、流式生成和 Vue 工具调用的模型及地址，无需再提供 DeepSeek Key。
+默认使用 `qwen3.6-flash` 路由，`qwen3.6-plus` 负责对话、流式生成和 Vue 工具调用。四项配置和 Logo 生成均读取 `DASHSCOPE_API_KEY`。同一业务空间开通[万相图像编辑](https://help.aliyun.com/zh/model-studio/wanx-image-edit-api-reference)后，云图库也可以使用同一把 Key。
 
-```yaml
-langchain4j:
-  open-ai:
-    routing-chat-model:
-      base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
-      api-key: "${DASHSCOPE_API_KEY}"
-      model-name: qwen3.6-flash
-      max-tokens: 4096
-    chat-model:
-      base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
-      api-key: "${DASHSCOPE_API_KEY}"
-      model-name: qwen3.6-plus
-      max-tokens: 8192
-    streaming-chat-model:
-      base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
-      api-key: "${DASHSCOPE_API_KEY}"
-      model-name: qwen3.6-plus
-      max-tokens: 16384
-    reasoning-streaming-chat-model:
-      base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
-      api-key: "${DASHSCOPE_API_KEY}"
-      model-name: qwen3.6-plus
-      max-tokens: 32768
-```
-
-**2. 在同一个 PowerShell 窗口输入密钥并启动。** 若服务正在运行，先执行 `.\stop-ai-code-forge.cmd`。环境变量只在当前终端及其子进程生效。
+**1. 在 PowerShell 中启动。** 若服务已运行，先执行 `.\stop-ai-code-forge.cmd`。已有环境变量时可跳过第一行。若旧版 `config/application-local.yml` 覆盖了 `langchain4j.open-ai`，请移除不再使用的模型覆盖项。
 
 ```powershell
 $env:DASHSCOPE_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'DashScope API Key' -AsSecureString)).Password
 .\start-ai-code-forge.cmd
 ```
 
-**3. 验证生成。** 登录后输入“生成一个仅含标题和按钮的 HTML 单页”，确认对话流、页面预览和源码下载正常。云端调用可能计费。无需真实模型时，可使用[本地模拟模型测试](RUNNING.md#本地生成流程测试)。
+**2. 验证生成。** 登录后输入“生成一个仅含标题和按钮的 HTML 单页”，确认对话流、页面预览和源码下载正常。云端调用可能计费。无需真实模型时，可使用[本地模拟模型测试](RUNNING.md#本地生成流程测试)。
 
 </details>
 

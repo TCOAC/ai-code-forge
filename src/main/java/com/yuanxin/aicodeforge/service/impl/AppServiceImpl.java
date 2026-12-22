@@ -73,7 +73,7 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
 
     private void requireGenerator(CodeGenTypeEnum type) {
         ThrowUtils.throwIf(!configured(type == CodeGenTypeEnum.VUE_PROJECT ? reasoningKey : streamingKey),
-                ErrorCode.OPERATION_ERROR, "生成模型未配置，请设置 DEEPSEEK_API_KEY 或本地兼容模型");
+                ErrorCode.OPERATION_ERROR, "生成模型未配置，请设置 DASHSCOPE_API_KEY 或本地兼容模型");
     }
 
     @Resource
@@ -149,7 +149,7 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         ThrowUtils.throwIf(!configured(routingKey), ErrorCode.OPERATION_ERROR,
                 "路由模型未配置，请设置 DASHSCOPE_API_KEY 或本地兼容模型");
         ThrowUtils.throwIf(!configured(streamingKey) && !configured(reasoningKey), ErrorCode.OPERATION_ERROR,
-                "生成模型未配置，请设置 DEEPSEEK_API_KEY 或本地兼容模型");
+                "生成模型未配置，请设置 DASHSCOPE_API_KEY 或本地兼容模型");
         AiCodeGenTypeRoutingService aiCodeGenTypeRoutingService = aiCodeGenTypeRoutingServiceFactory.createAiCodeGenTypeRoutingService();
         CodeGenTypeEnum selectedCodeGenType = aiCodeGenTypeRoutingService.routeCodeGenType(initPrompt);
         requireGenerator(selectedCodeGenType);
