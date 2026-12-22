@@ -54,24 +54,9 @@ npm.cmd run dev -- --host 127.0.0.1 --port 5174 --strictPort
 
 ### 启用 AI 生成
 
-单体版支持直接读取环境变量 `DEEPSEEK_API_KEY`、`DASHSCOPE_API_KEY` 和可选的 `PEXELS_API_KEY`。缺少模型配置时，创建应用会显示需要配置的服务。修改后重启后端。
+按 [README 的 API 配置](README.md#api-配置)设置四个模型的地址、名称和密钥。使用百炼示例时，在启动后端的终端设置 `DASHSCOPE_API_KEY`。修改配置后重启后端。注册、登录和查看应用列表无需调用模型。
 
-也可在已被 Git 忽略的 `src/main/resources/application-local.yml` 中合并以下配置，将占位值换成本人的密钥并重启后端。注册、登录和应用列表无需调用模型。
-
-```yaml
-langchain4j:
-  open-ai:
-    chat-model:
-      api-key: "DeepSeek 密钥"
-    streaming-chat-model:
-      api-key: "DeepSeek 密钥"
-    reasoning-streaming-chat-model:
-      api-key: "DeepSeek 密钥"
-    routing-chat-model:
-      api-key: "DashScope 密钥"
-```
-
-Pexels 配图和 COS 封面上传另需对应的服务配置。接口文档位于 http://127.0.0.1:8124/api/doc.html 。
+如需分别使用 DeepSeek 和百炼，请按 [DeepSeek 当前模型列表](https://api-docs.deepseek.com/zh-cn/)和[百炼模型下线记录](https://help.aliyun.com/zh/model-studio/model-depreciation)更新旧模型名称，并为每个服务配置对应的端点与密钥。单体版接口文档位于 http://127.0.0.1:8124/api/doc.html 。
 
 ## 本地查看部署结果
 
