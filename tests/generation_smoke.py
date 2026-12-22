@@ -34,7 +34,21 @@ def generate(app, message):
     print("SSE done", app, len(r.content), flush=True)
 
 
-def exercise(mode):
+def check_metrics(app, user_id, minimum):
+    response = s.get(base + "/actuator/prometheus", timeout=10)
+    response.raise_for_status()
+    lines = [
+        line for line in response.text.splitlines()
+        if line.startswith("ai_model_requests_total{")
+        and f'app_id="{app}"' in line and f'user_id="{user_id}"' in line
+    ]
+    for status in ("started", "success"):
+        count = sum(float(line.split()[1]) for line in lines if f'status="{status}"' in line)
+        assert count >= minimum, ("missing model metrics", app, status, count, minimum)
+    print("Model metrics OK", app, flush=True)
+
+
+def exercise(mode, user_id):
     prompt = "Build " + mode + " demo"
     app = str(api("/app/add", {"initPrompt": prompt}))
     details = "/app/get/vo?id=" + app
@@ -44,6 +58,8 @@ def exercise(mode):
     if mode == "HTML":
         generate(app, "HTML revision")
         marker = b"forge-updated"
+    # Vue sends a second model request after the tool calls, on another thread.
+    check_metrics(app, user_id, 1 if mode == "MULTI_FILE" else 2)
     history = api("/chatHistory/app/" + app)
     assert len(history["records"]) >= (4 if mode == "HTML" else 2)
     preview = (
@@ -86,6 +102,6 @@ if __name__ == "__main__":
         userAccount="test" + secrets.token_hex(5), userPassword=secrets.token_hex(12)
     )
     api("/user/register", dict(**account, checkPassword=account["userPassword"]))
-    api("/user/login", account)
+    user = api("/user/login", account)
     for mode in sys.argv[1:] or ["HTML", "MULTI_FILE", "VUE_PROJECT"]:
-        exercise(mode)
+        exercise(mode, user["id"])

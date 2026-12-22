@@ -13,6 +13,8 @@
 
 新检出的仓库默认在 `.local-demo` 下初始化演示 MySQL（13308），只导入本项目的表。已有 `local-launch.json` 时，优先使用其中的 `data_dir` 和 `mysql_port`。首次启动会在依赖缺失时运行 `npm ci`。日志也在演示数据目录中。Redis 使用 16379，部署服务使用 8181。生成应用前请按下文配置模型密钥。
 
+首次安装依赖可能需要几分钟，请等到窗口显示 `Ready`。如果安装中断，重新运行启动脚本即可。脚本会检查 npm 的安装记录和主要依赖，发现缺失或锁文件更新时重新执行 `npm ci`。如前端仍在运行，先用停止脚本关闭项目。
+
 ## 手动启动（使用自备数据库）
 
 准备 JDK 21、Maven 3.9、Node.js 24 和运行中的 MySQL 8（3306）。先启动 Redis，默认使用本机 6379。如已设置密码，在后端终端设置 SPRING_DATA_REDIS_PASSWORD。这里运行单体版。 以下两个终端都从仓库根目录打开。
@@ -110,7 +112,7 @@ mvn.cmd -pl forge-app spring-boot:run
 1. 保持 MySQL、Redis 和静态部署服务（8181）运行。安装 Python 依赖 `python -m pip install requests`。
 2. 在项目根目录执行 `python tests/model_fixture.py`，本地模型接口监听 18124。
 3. 在另一个终端设置与前文相同的数据库、Redis 和 `CODE_LOCAL_BROWSER`，再执行下面的启动命令。确认后端使用 8125，关闭占用该端口的微服务。
-4. 在第三个终端执行 `python tests/generation_smoke.py`。测试 HTML 多轮修改、多文件生成、Vue 工具写入和 npm 构建，并检查历史、预览、ZIP、部署链接及封面。首次安装 Vue 依赖需访问 npm。结束后分别按 Ctrl+C 关闭临时服务。
+4. 在第三个终端执行 `python tests/generation_smoke.py`。测试 HTML 多轮修改、多文件生成、Vue 工具写入和 npm 构建，并检查历史、预览、ZIP、部署链接及封面。测试还会在 Prometheus 指标中按用户和应用核对请求次数，包括工具执行后的第二次模型调用。首次安装 Vue 依赖需访问 npm。结束后分别按 Ctrl+C 关闭临时服务。
 
 ```powershell
 mvn.cmd spring-boot:run '-Dspring-boot.run.arguments=--spring.config.additional-location=file:./tests/fixture.yml --server.port=8125 --server.address=127.0.0.1'
