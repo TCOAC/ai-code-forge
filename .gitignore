@@ -1,4 +1,7 @@
 ### CUSTOM ###
+/.local-demo/
+/local-launch.json
+/scripts/__pycache__/
 application-local.yml
 application-prod.yml
 tmp

@@ -1,6 +1,19 @@
 # ai-code-forge 运行指南
 
-## 本地启动（Windows PowerShell）
+## Windows 一键启动
+
+双击仓库根目录的 [start-ai-code-forge.cmd](start-ai-code-forge.cmd)。脚本启动单体后端、前端、Redis 和部署预览服务，健康检查通过后打开 [AI Code Forge](http://127.0.0.1:5174/)。双击 [stop-ai-code-forge.cmd](stop-ai-code-forge.cmd) 关闭服务并保留数据。已运行时可重复启动。
+
+```powershell
+.\start-ai-code-forge.cmd --no-open  # 只启动服务
+.\stop-ai-code-forge.cmd
+```
+
+需要 Python 3 和 psutil（`python -m pip install psutil`）、JDK 21、Maven 3.9、Node.js 24 和 MySQL 8 工具。请将 `mysqld`、`mysql`、`mysqladmin` 加入 PATH。还需将 redis-server.exe 加入 PATH，或在本地 local-launch.json 中指定 redis_server 的路径。
+
+新检出的仓库默认在 `.local-demo` 下初始化演示 MySQL（13308），只导入本项目的表。已有 `local-launch.json` 时，优先使用其中的 `data_dir` 和 `mysql_port`。首次启动会在依赖缺失时运行 `npm ci`。日志也在演示数据目录中。Redis 使用 16379，部署服务使用 8181。生成应用前请按下文配置模型密钥。
+
+## 手动启动（使用自备数据库）
 
 准备 JDK 21、Maven 3.9、Node.js 24 和运行中的 MySQL 8（3306）。先启动 Redis，默认使用本机 6379。如已设置密码，在后端终端设置 SPRING_DATA_REDIS_PASSWORD。这里运行单体版。 以下两个终端都从仓库根目录打开。
 

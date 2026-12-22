@@ -9,4 +9,10 @@
 | 前端 | Vue 3、TypeScript、Vite、Ant Design Vue、Pinia |
 | 微服务与监控 | Spring Cloud Alibaba、Dubbo、Nacos、Prometheus、Grafana |
 
-[启动与模型配置](RUNNING.md) · [前端](frontend/) · [微服务](microservice/)
+## Windows 快速启动
+
+按[运行指南](RUNNING.md)准备依赖后，在仓库根目录双击 [start-ai-code-forge.cmd](start-ai-code-forge.cmd)。脚本会启动单体后端、前端、MySQL、Redis 和部署预览服务，检查通过后自动打开[工作台](http://127.0.0.1:5174/)。双击 [stop-ai-code-forge.cmd](stop-ai-code-forge.cmd) 停止服务并保留数据。
+
+注册、登录和查看应用无需模型密钥。生成应用前请先[配置模型](RUNNING.md#启用-ai-生成)。
+
+[模型配置与部署](RUNNING.md) · [前端](frontend/) · [微服务](microservice/)
