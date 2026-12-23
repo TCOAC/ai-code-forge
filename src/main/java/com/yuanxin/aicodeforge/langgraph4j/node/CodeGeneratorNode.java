@@ -11,6 +11,7 @@ import org.bsc.langgraph4j.action.AsyncNodeAction;
 import org.bsc.langgraph4j.prebuilt.MessagesState;
 import reactor.core.publisher.Flux;
 
+import java.nio.file.Path;
 import java.time.Duration;
 
 import static org.bsc.langgraph4j.action.AsyncNodeAction.node_async;
@@ -31,14 +32,19 @@ public class CodeGeneratorNode {
             // 获取 AI 代码生成外观服务
             AiCodeGeneratorFacade codeGeneratorFacade = SpringContextUtil.getBean(AiCodeGeneratorFacade.class);
             log.info("开始生成代码，类型: {} ({})", generationType.getValue(), generationType.getText());
-            // 先使用固定的 appId (后续再整合到业务中)
-            Long appId = 0L;
+            // Keep retries in one workspace, without mixing different requests or their chat memories.
+            if (context.getGenerationId() == null) {
+                context.setGenerationId(cn.hutool.core.util.IdUtil.getSnowflakeNextId());
+            }
+            Long appId = context.getGenerationId();
+            context.setGenerationAttempts(context.getGenerationAttempts() + 1);
             // 调用流式代码生成
             Flux<String> codeStream = codeGeneratorFacade.generateAndSaveCodeStream(userMessage, generationType, appId);
             // 同步等待流式输出完成
             codeStream.blockLast(Duration.ofMinutes(10)); // 最多等待 10 分钟
             // 根据类型设置生成目录
             String generatedCodeDir = String.format("%s/%s_%s", AppConstant.CODE_OUTPUT_ROOT_DIR, generationType.getValue(), appId);
+            LogoReferences.resolve(Path.of(generatedCodeDir), context.getImageList());
             log.info("AI 代码生成完成，生成目录: {}", generatedCodeDir);
 
             // 更新状态
@@ -67,7 +73,7 @@ public class CodeGeneratorNode {
      */
     private static boolean isQualityCheckFailed(QualityResult qualityResult) {
         return qualityResult != null &&
-                !qualityResult.getIsValid() &&
+                Boolean.FALSE.equals(qualityResult.getIsValid()) &&
                 qualityResult.getErrors() != null &&
                 !qualityResult.getErrors().isEmpty();
     }

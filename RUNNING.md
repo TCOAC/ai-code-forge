@@ -122,6 +122,19 @@ docker compose ps -a
 
 运行 `docker compose logs --tail 80 backend` 排查启动问题。运行 `docker compose down` 停止并保留数据，重新打包前也先停止容器。首次建库后保留原数据库密码。不要提交 `.env`，也不要分享包含环境变量的 Compose 配置输出。此配置用于本机开发，仅运行可信的生成代码。
 
+### 在 Docker 中验证百炼生成
+
+在宿主机的私有配置文件中设置 `DASHSCOPE_API_KEY` 后运行 `docker compose up -d --force-recreate backend frontend`。如果使用 `--env-file`，每次部署时都要指定同一份私有文件。真实请求会消耗模型额度。密钥仅供后端使用，不要把它粘贴到生成提示词里。
+
+| 验证项 | 操作与检查 |
+| --- | --- |
+| 单文件 HTML | 生成一张静态海报，再要求修改副标题。刷新页面，核对两轮对话、预览和下载包中的 HTML。 |
+| 多文件网站 | 要求将页面、样式、脚本分开，并提供切换日出和日落的按钮。发布后点击按钮，下载包应包含 HTML、CSS 和 JS。 |
+| Vue 项目 | 生成带搜索、收藏和收藏计数的 Vue 3 画廊。发布后检查筛选、收藏切换和计数。构建子进程只接收必要的系统与 npm 配置。 |
+| Logo 与 AI 质检 | 向 `POST /api/workflow/execute` 传入查询参数 `prompt`，例如「制作单文件品牌卡，生成一张蓝色山峰 Logo 并放在标题上方」。检查 `imageList`、`generationType` 与 `qualityResult.isValid`。 |
+
+工作流为每次请求分配独立目录。质检不通过时最多自动修复一次，质检服务异常时停止。新生成的 Logo 存入 `generated` 数据卷，通过 `/api/static/logos/` 访问。将网页单独部署到其他域名时也要迁移图片并更新引用。旧页面中的临时链接不会自动改写。
+
 ## 监控
 
 以下步骤使用本机 Prometheus 3.5 和 Grafana 11.6 的 Windows 发行包。两者均在宿主机运行。先启动 Forge，再从仓库根目录分别打开两个 PowerShell 终端。

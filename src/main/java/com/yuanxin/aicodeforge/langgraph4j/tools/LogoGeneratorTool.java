@@ -17,6 +17,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import com.yuanxin.aicodeforge.constant.AppConstant;
+import javax.imageio.ImageIO;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -30,8 +38,45 @@ public class LogoGeneratorTool {
 
     private static final String BASE = "https://dashscope.aliyuncs.com/api/v1";
     private final RestTemplate http;
+    private final Path logoDirectory;
+
+    // Signed model URLs expire. Store a validated PNG and send only its local path to the code model.
+    private String storeLogo(String signedUrl) throws IOException {
+        URI uri = URI.create(signedUrl);
+        if (!"https".equals(uri.getScheme()) || uri.getHost() == null
+                || !uri.getHost().endsWith(".aliyuncs.com") || uri.getUserInfo() != null
+                || uri.getPort() != -1 && uri.getPort() != 443) {
+            throw new IOException("Invalid logo host");
+        }
+        final int limit = 8 * 1024 * 1024;
+        byte[] data = http.execute(uri, HttpMethod.GET, null, response -> response.getBody().readNBytes(limit + 1));
+        if (data == null || data.length > limit) throw new IOException("Invalid logo size");
+        try (var stream = ImageIO.createImageInputStream(new ByteArrayInputStream(data))) {
+            var readers = ImageIO.getImageReaders(stream);
+            if (!readers.hasNext()) throw new IOException("Unknown logo format");
+            var reader = readers.next();
+            try {
+                reader.setInput(stream);
+                if (reader.getWidth(0) > 4096 || reader.getHeight(0) > 4096) {
+                    throw new IOException("Invalid logo dimensions");
+                }
+                Files.createDirectories(logoDirectory);
+                String name = UUID.randomUUID() + ".png";
+                Path dest = logoDirectory.resolve(name);
+                if (!ImageIO.write(reader.read(0), "png", dest.toFile())) throw new IOException("Cannot save logo");
+                return "/api/static/logos/" + name;
+            } finally {
+                reader.dispose();
+            }
+        }
+    }
 
     public LogoGeneratorTool() {
+        this(Path.of(AppConstant.CODE_OUTPUT_ROOT_DIR, "logos"));
+    }
+
+    LogoGeneratorTool(Path logoDirectory) {
+        this.logoDirectory = logoDirectory;
         // 与本地启动脚本共用系统代理，只提交一次生成任务。
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(10));
@@ -86,7 +131,7 @@ public class LogoGeneratorTool {
                         String url = image.path("url").asText("");
                         if (url.startsWith("https://")) {
                             logoList.add(ImageResource.builder().category(ImageCategoryEnum.LOGO)
-                                    .description(description).url(url).build());
+                                    .description(description).url(storeLogo(url)).build());
                         }
                     }
                 }

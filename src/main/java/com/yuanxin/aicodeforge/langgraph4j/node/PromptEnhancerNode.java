@@ -34,13 +34,20 @@ public class PromptEnhancerNode {
                 enhancedPromptBuilder.append("\n\n## 可用素材资源\n");
                 enhancedPromptBuilder.append("请在生成网站使用以下图片资源，将这些图片合理地嵌入到网站的相应位置中。\n");
                 if (CollUtil.isNotEmpty(imageList)) {
+                    int logoNumber = 0;
                     for (ImageResource image : imageList) {
+                        String url = image.getUrl();
+                        if (LogoReferences.isLocalLogo(image)) {
+                            url = LogoReferences.alias(++logoNumber);
+                            enhancedPromptBuilder.append("请务必使用以下已生成的 Logo 文件，原样引用路径，不要另绘 SVG。使用标签 ")
+                                    .append("<img class=\"logo\" src=\"").append(url).append("\" alt=\"Logo\">。\n");
+                        }
                         enhancedPromptBuilder.append("- ")
                                 .append(image.getCategory().getText())
                                 .append("：")
                                 .append(image.getDescription())
                                 .append("（")
-                                .append(image.getUrl())
+                                .append(url)
                                 .append("）\n");
                     }
                 } else {

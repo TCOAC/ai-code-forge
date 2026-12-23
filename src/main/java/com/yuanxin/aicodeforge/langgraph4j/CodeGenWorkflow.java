@@ -92,7 +92,7 @@ public class CodeGenWorkflow {
             WorkflowContext currentContext = WorkflowContext.getContext(step.state());
             if (currentContext != null) {
                 finalContext = currentContext;
-                log.info("当前步骤上下文: {}", currentContext);
+                log.info("完成步骤: {}", currentContext.getCurrentStep());
             }
             stepCounter++;
         }
@@ -129,7 +129,7 @@ public class CodeGenWorkflow {
                                     "stepNumber", stepCounter,
                                     "currentStep", currentContext.getCurrentStep()
                             )));
-                            log.info("当前步骤上下文: {}", currentContext);
+                            log.info("完成步骤: {}", currentContext.getCurrentStep());
                         }
                         stepCounter++;
                     }
@@ -192,7 +192,7 @@ public class CodeGenWorkflow {
                                 "stepNumber", stepCounter,
                                 "currentStep", currentContext.getCurrentStep()
                         ));
-                        log.info("当前步骤上下文: {}", currentContext);
+                        log.info("完成步骤: {}", currentContext.getCurrentStep());
                     }
                     stepCounter++;
                 }
@@ -235,24 +235,22 @@ public class CodeGenWorkflow {
     private String routeAfterQualityCheck(MessagesState<String> state) {
         WorkflowContext context = WorkflowContext.getContext(state);
         QualityResult qualityResult = context.getQualityResult();
-        // 如果质检失败，重新生成代码
-        if (qualityResult == null || !qualityResult.getIsValid()) {
+        return decideNextStep(context, qualityResult);
+    }
+
+    static String decideNextStep(WorkflowContext context, QualityResult qualityResult) {
+        if (qualityResult == null || qualityResult.getIsValid() == null) {
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "未取得有效质检结果");
+        }
+        if (!qualityResult.getIsValid()) {
+            if (context.getGenerationAttempts() >= 2) {
+                throw new BusinessException(ErrorCode.OPERATION_ERROR, "修复后仍未通过质检，已停止自动生成");
+            }
             log.error("代码质检失败，需要重新生成代码");
             return "fail";
         }
         // 质检通过，使用原有的构建路由逻辑
         log.info("代码质检通过，继续后续流程");
-        return routeBuildOrSkip(state);
-    }
-
-    /**
-     * 根据代码生成类型决定是否需要构建
-     *
-     * @param state
-     * @return
-     */
-    private String routeBuildOrSkip(MessagesState<String> state) {
-        WorkflowContext context = WorkflowContext.getContext(state);
         CodeGenTypeEnum generationType = context.getGenerationType();
         // HTML 和 MULTI_FILE 类型不需要构建，直接结束
         if (generationType == CodeGenTypeEnum.HTML || generationType == CodeGenTypeEnum.MULTI_FILE) {

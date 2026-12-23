@@ -34,6 +34,9 @@ public class WorkflowContext implements Serializable {
      */
     private String currentStep;
 
+    private Long generationId;
+    private int generationAttempts;
+
     /**
      * 用户原始输入的提示词
      */

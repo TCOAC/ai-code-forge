@@ -1,10 +1,12 @@
 package com.yuanxin.aicodeforge.core.builder;
 
-import cn.hutool.core.util.RuntimeUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.io.File;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -109,6 +111,17 @@ public class VueProjectBuilder {
         return System.getProperty("os.name").toLowerCase().contains("windows");
     }
 
+    // Generated npm scripts must not inherit model or database credentials.
+    private static final Set<String> BUILD_ENV = Set.of(
+            "PATH", "HOME", "USERPROFILE", "TEMP", "TMP", "TMPDIR", "SYSTEMROOT", "WINDIR",
+            "COMSPEC", "PATHEXT", "APPDATA", "LOCALAPPDATA", "LANG", "LC_ALL", "TZ",
+            "NPM_CONFIG_CACHE", "NPM_CONFIG_PREFER_OFFLINE", "NPM_CONFIG_AUDIT",
+            "NPM_CONFIG_FUND", "NPM_CONFIG_FETCH_RETRIES");
+
+    static void restrictEnvironment(Map<String, String> environment) {
+        environment.keySet().removeIf(key -> !BUILD_ENV.contains(key.toUpperCase(Locale.ROOT)));
+    }
+
     /**
      * 执行命令
      *
@@ -120,11 +133,12 @@ public class VueProjectBuilder {
     private boolean executeCommand(File workingDir, String command, int timeoutSeconds) {
         try {
             log.info("在目录 {} 中执行命令: {}", workingDir.getAbsolutePath(), command);
-            Process process = RuntimeUtil.exec(
-                    null,
-                    workingDir,
-                    command.split("\\s+") // 命令分割为数组
-            );
+            ProcessBuilder builder = new ProcessBuilder(command.split("\\s+")).directory(workingDir);
+            restrictEnvironment(builder.environment());
+            // Unread pipes can block verbose builds. Keep generated script output out of application logs.
+            builder.redirectOutput(ProcessBuilder.Redirect.DISCARD);
+            builder.redirectError(ProcessBuilder.Redirect.DISCARD);
+            Process process = builder.start();
             // 等待进程完成，设置超时
             boolean finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS);
             if (!finished) {

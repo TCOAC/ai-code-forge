@@ -1,6 +1,8 @@
 package com.yuanxin.aicodeforge.langgraph4j.node;
 
 import cn.hutool.core.io.FileUtil;
+import com.yuanxin.aicodeforge.exception.BusinessException;
+import com.yuanxin.aicodeforge.exception.ErrorCode;
 import cn.hutool.core.util.StrUtil;
 import com.yuanxin.aicodeforge.langgraph4j.ai.CodeQualityCheckService;
 import com.yuanxin.aicodeforge.langgraph4j.model.QualityResult;
@@ -45,10 +47,8 @@ public class CodeQualityCheckNode {
                     log.info("代码质量检查完成 - 是否通过: {}", qualityResult.getIsValid());
                 }
             } catch (Exception e) {
-                log.error("代码质量检查异常: {}", e.getMessage(), e);
-                qualityResult = QualityResult.builder()
-                        .isValid(true) // 异常直接跳到下一个步骤
-                        .build();
+                log.warn("代码质量检查失败 ({})", e.getClass().getSimpleName());
+                throw new BusinessException(ErrorCode.OPERATION_ERROR, "代码质量检查未完成");
             }
             // 3. 更新状态
             context.setCurrentStep("代码质量检查");
