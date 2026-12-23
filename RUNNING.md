@@ -76,7 +76,30 @@ mvn.cmd -pl forge-screenshot spring-boot:run
 mvn.cmd -pl forge-app spring-boot:run
 ```
 
-默认 HTTP 端口依次为 8124、8127、8125。前端使用单体代理，需要分服务接入时将 `/api/user` 转发至用户服务，其余应用接口转发至应用服务。
+默认 HTTP 端口依次为 8124、8127、8125。用户服务和应用服务需使用同一 Redis 会话命名空间。Nacos 的连接地址、用户名和密码请通过本机环境变量 `DUBBO_REGISTRY_ADDRESS`、`DUBBO_REGISTRY_USERNAME`、`DUBBO_REGISTRY_PASSWORD` 设置。
+
+### 同机预览与封面
+
+在仓库根目录执行以下命令，再从同一终端启动应用服务和截图服务，或在各自的终端重复设置。两个服务和部署预览进程需要访问同一个 `tmp` 目录。
+
+```powershell
+$env:FORGE_WORKSPACE = (Get-Location).Path
+$env:CODE_DEPLOY_HOST = 'http://127.0.0.1:8181'
+$env:CODE_LOCAL_BROWSER = 'C:\Program Files\Google\Chrome\Application\chrome.exe'
+```
+
+本地截图只接受上述地址下已发布的六位应用路径。未设置 `CODE_LOCAL_BROWSER` 时，截图服务沿用 Selenium 和 COS，需要自行配置对象存储。跨主机部署请使用可访问的部署域名和 COS。
+
+在 `frontend/` 目录运行 `node serve-deploy.mjs`。如果 8181 上已启动本项目的预览服务，可以复用。在另一个终端进入 `frontend/` 启动前端，端口按实际启动值填写。
+
+```powershell
+$env:FORGE_USER_TARGET = 'http://127.0.0.1:8124'
+$env:FORGE_API_TARGET = 'http://127.0.0.1:8125'
+$env:VITE_API_BASE_URL = '/api'
+npm.cmd run dev
+```
+
+用户请求由 `/api/user/` 转发，应用、历史和预览请求发往应用服务。未设置单独的用户服务地址时，所有请求仍由单体处理。登录后创建应用，生成并部署，回到首页确认封面和访问链接均可用。
 
 ## 监控
 
@@ -101,4 +124,13 @@ mvn.cmd -pl forge-app spring-boot:run
 
 ```powershell
 mvn.cmd spring-boot:run '-Dspring-boot.run.arguments=--spring.config.additional-location=file:./tests/fixture.yml --server.port=8125 --server.address=127.0.0.1'
+```
+
+### 对话页面回归
+
+启动 5174 前端后，在仓库根目录执行以下命令。需要本机 Chrome。测试在浏览器内模拟历史分页与流式响应，验证加载旧消息时回复位置不变，切换应用后原连接关闭。无需模型密钥。
+
+```powershell
+npm.cmd install --no-save --package-lock=false --prefix tests playwright
+node tests/chat_stream.cjs
 ```

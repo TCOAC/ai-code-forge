@@ -17,6 +17,10 @@ export default defineConfig({
     port: 5174,
     strictPort: true,
     proxy: {
+      '/api/user/': {
+        target: process.env.FORGE_USER_TARGET || process.env.FORGE_API_TARGET || 'http://127.0.0.1:8124',
+        changeOrigin: true,
+      },
       '/api': {
         target: process.env.FORGE_API_TARGET || 'http://127.0.0.1:8124',
         changeOrigin: true,

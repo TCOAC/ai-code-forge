@@ -55,7 +55,7 @@ import java.util.stream.Collectors;
 @Slf4j
 public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppService {
 
-    @Value("${code.deploy-host:http://localhost}")
+    @Value("${code.deploy-host:http://127.0.0.1:8181}")
     private String deployHost;
 
     @DubboReference
@@ -181,7 +181,8 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         boolean updateResult = this.updateById(updateApp);
         ThrowUtils.throwIf(!updateResult, ErrorCode.OPERATION_ERROR, "更新应用部署信息失败");
         // 10. 构建应用访问 URL
-        String appDeployUrl = String.format("%s/%s/", deployHost, deployKey);        // 11. 异步生成截图并且更新应用封面
+        String appDeployUrl = String.format("%s/%s/", deployHost, deployKey);
+        // 11. 异步生成截图并且更新应用封面
         generateAppScreenshotAsync(appId, appDeployUrl);
         return appDeployUrl;
     }
@@ -197,7 +198,13 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         // 使用虚拟线程并执行
         Thread.startVirtualThread(() -> {
             // 调用截图服务生成截图并上传
-            String screenshotUrl = screenshotService.generateAndUploadScreenshot(appUrl);
+            String screenshotUrl;
+            try {
+                screenshotUrl = screenshotService.generateAndUploadScreenshot(appUrl);
+            } catch (Exception ex) {
+                log.warn("应用 {} 已发布，封面生成失败", appId, ex);
+                return;
+            }
             // 更新数据库的封面
             App updateApp = new App();
             updateApp.setId(appId);

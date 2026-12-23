@@ -6,7 +6,6 @@ import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import com.yuanxin.aicodeforge.exception.BusinessException;
 import com.yuanxin.aicodeforge.exception.ErrorCode;
-import io.github.bonigarcia.wdm.WebDriverManager;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.openqa.selenium.JavascriptExecutor;
@@ -92,8 +91,7 @@ public class WebScreenshotUtils {
      */
     private static WebDriver initChromeDriver(int width, int height) {
         try {
-            // 自动管理 ChromeDriver
-            WebDriverManager.chromedriver().setup();
+            // ChromeDriver 通过 Selenium Manager 自动查找驱动。
             // 配置 Chrome 选项
             ChromeOptions options = new ChromeOptions();
             // 无头模式

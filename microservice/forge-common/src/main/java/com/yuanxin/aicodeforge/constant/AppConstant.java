@@ -4,6 +4,8 @@ package com.yuanxin.aicodeforge.constant;
  * 应用常量
  */
 public interface AppConstant {
+    // 同机运行时，应用服务、截图服务和静态站点使用同一个项目根目录。
+    String WORKSPACE = System.getenv().getOrDefault("FORGE_WORKSPACE", System.getProperty("user.dir"));
 
     /**
      * 精选应用的优先级
@@ -18,12 +20,12 @@ public interface AppConstant {
     /**
      * 应用生成目录
      */
-    String CODE_OUTPUT_ROOT_DIR = System.getProperty("user.dir") + "/tmp/code_output";
+    String CODE_OUTPUT_ROOT_DIR = WORKSPACE + "/tmp/code_output";
 
     /**
      * 应用部署目录
      */
-    String CODE_DEPLOY_ROOT_DIR = System.getProperty("user.dir") + "/tmp/code_deploy";
+    String CODE_DEPLOY_ROOT_DIR = WORKSPACE + "/tmp/code_deploy";
 
     /**
      * 应用部署域名

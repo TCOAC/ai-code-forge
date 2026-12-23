@@ -210,7 +210,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, nextTick, onUnmounted, computed } from 'vue'
+import { reactive, ref, onMounted, nextTick, onUnmounted, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { useLoginUserStore } from '@/stores/loginUser'
@@ -371,6 +371,7 @@ const fetchAppInfo = async () => {
 
   try {
     const res = await getAppVoById({ id: id as unknown as number })
+    if (disposed) return
     if (res.data.code === 0 && res.data.data) {
       appInfo.value = res.data.data
 
@@ -410,19 +411,19 @@ const sendInitialMessage = async (prompt: string) => {
   })
 
   // 添加AI消息占位符
-  const aiMessageIndex = messages.value.length
-  messages.value.push({
+  const reply = reactive<Message>({
     type: 'ai',
     content: '',
     loading: true,
   })
+  messages.value.push(reply)
 
   await nextTick()
   scrollToBottom()
 
   // 开始生成
   isGenerating.value = true
-  await generateCode(prompt, aiMessageIndex)
+  await generateCode(prompt, reply)
 }
 
 // 发送消息
@@ -460,25 +461,36 @@ const sendMessage = async () => {
   }
 
   // 添加AI消息占位符
-  const aiMessageIndex = messages.value.length
-  messages.value.push({
+  const reply = reactive<Message>({
     type: 'ai',
     content: '',
     loading: true,
   })
+  messages.value.push(reply)
 
   await nextTick()
   scrollToBottom()
 
   // 开始生成
   isGenerating.value = true
-  await generateCode(message, aiMessageIndex)
+  await generateCode(message, reply)
 }
 
 // 生成代码 - 使用 EventSource 处理流式响应
-const generateCode = async (userMessage: string, aiMessageIndex: number) => {
+let disposed = false
+let closeStream: (() => void) | undefined
+const generateCode = async (userMessage: string, reply: Message) => {
+  if (disposed) return
   let eventSource: EventSource | null = null
   let streamCompleted = false
+  const finish = () => {
+    streamCompleted = true
+    eventSource?.close()
+    reply.loading = false
+    isGenerating.value = false
+    closeStream = undefined
+  }
+  closeStream = finish
 
   try {
     // 获取 axios 配置的 baseURL
@@ -511,13 +523,14 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
         // 拼接内容
         if (content !== undefined && content !== null) {
           fullContent += content
-          messages.value[aiMessageIndex].content = fullContent
-          messages.value[aiMessageIndex].loading = false
+          reply.content = fullContent
+          reply.loading = false
           scrollToBottom()
         }
       } catch (error) {
         console.error('解析消息失败:', error)
-        handleError(error, aiMessageIndex)
+        finish()
+        handleError(error, reply)
       }
     }
 
@@ -525,15 +538,9 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
     eventSource.addEventListener('done', function () {
       if (streamCompleted) return
 
-      streamCompleted = true
-      isGenerating.value = false
-      eventSource?.close()
-
-      // 延迟更新预览，确保后端已完成处理
-      setTimeout(async () => {
-        await fetchAppInfo()
-        updatePreview()
-      }, 1000)
+      finish()
+      // 服务端已保存文件。保留已加载的历史，避免异步刷新覆盖下一轮对话。
+      updatePreview()
     })
 
     // 处理business-error事件（后端限流等错误）
@@ -546,16 +553,15 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
 
         // 显示具体的错误信息
         const errorMessage = errorData.message || '生成过程中出现错误'
-        messages.value[aiMessageIndex].content = `❌ ${errorMessage}`
-        messages.value[aiMessageIndex].loading = false
+        reply.content = `❌ ${errorMessage}`
+        reply.loading = false
         message.error(errorMessage)
 
-        streamCompleted = true
-        isGenerating.value = false
-        eventSource?.close()
+        finish()
       } catch (parseError) {
         console.error('解析错误事件失败:', parseError, '原始数据:', event.data)
-        handleError(new Error('服务器返回错误'), aiMessageIndex)
+        finish()
+        handleError(new Error('服务器返回错误'), reply)
       }
     })
 
@@ -563,21 +569,21 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
     eventSource.onerror = function () {
       if (streamCompleted || !isGenerating.value) return
       // Only the server's done event confirms the generated files were saved.
-      streamCompleted = true
-      eventSource?.close()
-      handleError(new Error('生成连接已中断'), aiMessageIndex)
+      finish()
+      handleError(new Error('生成连接已中断'), reply)
     }
   } catch (error) {
     console.error('创建 EventSource 失败：', error)
-    handleError(error, aiMessageIndex)
+    finish()
+    handleError(error, reply)
   }
 }
 
 // 错误处理函数
-const handleError = (error: unknown, aiMessageIndex: number) => {
+const handleError = (error: unknown, reply: Message) => {
   console.error('生成代码失败：', error)
-  messages.value[aiMessageIndex].content = '抱歉，生成过程中出现了错误，请重试。'
-  messages.value[aiMessageIndex].loading = false
+  reply.content = '抱歉，生成过程中出现了错误，请重试。'
+  reply.loading = false
   message.error('生成失败，请重试')
   isGenerating.value = false
 }
@@ -745,18 +751,16 @@ const getInputPlaceholder = () => {
 }
 
 // 页面加载时获取应用信息
+const onEditorMessage = (event: MessageEvent) => visualEditor.handleIframeMessage(event)
 onMounted(() => {
   fetchAppInfo()
-
-  // 监听 iframe 消息
-  window.addEventListener('message', (event) => {
-    visualEditor.handleIframeMessage(event)
-  })
+  window.addEventListener('message', onEditorMessage)
 })
 
-// 清理资源
 onUnmounted(() => {
-  // EventSource 会在组件卸载时自动清理
+  disposed = true
+  closeStream?.()
+  window.removeEventListener('message', onEditorMessage)
 })
 </script>
 

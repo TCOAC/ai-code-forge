@@ -4,7 +4,7 @@
     <GlobalHeader />
     <!-- 主要内容区域 -->
     <a-layout-content class="main-content">
-      <router-view />
+      <router-view :key="$route.path" />
     </a-layout-content>
     <!-- 底部版权信息 -->
     <GlobalFooter />
