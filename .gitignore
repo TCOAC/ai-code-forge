@@ -3,6 +3,8 @@
 /local-launch.json
 /scripts/__pycache__/
 application-local.yml
+application-local.yaml
+application-local.properties
 application-prod.yml
 tmp
 
@@ -41,3 +43,6 @@ build/
 .vscode/
 
 /tests/node_modules/
+.env
+.env.*
+!.env.example

@@ -13,6 +13,8 @@
 
 按[运行指南](RUNNING.md)准备依赖后，在仓库根目录双击 [start-ai-code-forge.cmd](start-ai-code-forge.cmd)。脚本会启动单体后端、前端、MySQL、Redis 和部署预览服务，检查通过后自动打开[工作台](http://127.0.0.1:5174/)。双击 [stop-ai-code-forge.cmd](stop-ai-code-forge.cmd) 停止服务并保留数据。
 
+[Docker 部署](RUNNING.md#docker-部署) · [Prometheus 与 Grafana 监控](RUNNING.md#监控)
+
 ## 管理员操作
 
 管理员可以查询用户、调整应用信息与精选状态、删除应用、按应用查询对话记录。调用 `POST /api/user/add` 创建用户时，需在请求体中提供 12 至 72 位的 `userPassword`。用户详情接口不返回密码摘要。

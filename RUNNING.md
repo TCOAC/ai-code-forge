@@ -101,9 +101,51 @@ npm.cmd run dev
 
 用户请求由 `/api/user/` 转发，应用、历史和预览请求发往应用服务。未设置单独的用户服务地址时，所有请求仍由单体处理。登录后创建应用，生成并部署，回到首页确认封面和访问链接均可用。
 
+## Docker 部署
+
+在仓库根目录用 PowerShell 执行。需要 Docker Compose v2、JDK 21、Maven 3.9 和 Node.js 24。请先确认没有为前端设置包含密钥的 Vite 变量。
+
+```powershell
+if (!(Test-Path .env)) { "DB_PASSWORD=$([guid]::NewGuid().ToString('N'))" | Set-Content .env -Encoding ascii }
+mvn.cmd clean package -DskipTests
+Push-Location frontend
+npm.cmd ci
+npm.cmd run build
+Pop-Location
+docker compose up -d
+docker compose ps -a
+```
+
+首次启动前，在本地 `.env` 中另加一行 `DASHSCOPE_API_KEY` 并用等号填写百炼密钥。未配置时仍可验证注册、登录和应用列表。容器不会读取宿主机的 `application-local.yml`。修改环境变量后重新执行 `docker compose up -d`。
+
+打开 [工作台](http://127.0.0.1:8081/)，等待 [健康检查](http://127.0.0.1:8081/api/health) 返回 `code=0`。可在 `.env` 设置 `PORT`。Nginx 转发流式对话，并从 `/dist/` 提供已发布应用。MySQL、Redis、生成文件和 Node 运行时分别用命名卷保存。初始化容器 `node-runtime` 显示 `Exited (0)` 属于正常情况。Vue 项目首次构建需要容器能访问 npm 仓库或已缓存全部依赖。
+
+运行 `docker compose logs --tail 80 backend` 排查启动问题。运行 `docker compose down` 停止并保留数据，重新打包前也先停止容器。首次建库后保留原数据库密码。不要提交 `.env`，也不要分享包含环境变量的 Compose 配置输出。此配置用于本机开发，仅运行可信的生成代码。
+
 ## 监控
 
-后端暴露 `/api/actuator/prometheus`。用仓库内 `prometheus.yml` 启动 Prometheus，再导入 `grafana/` 下的面板配置，可查看 AI 调用耗时、token 用量与限流命中情况。
+以下步骤使用本机 Prometheus 3.5 和 Grafana 11.6 的 Windows 发行包。两者均在宿主机运行。先启动 Forge，再从仓库根目录分别打开两个 PowerShell 终端。
+
+1. 将 Prometheus 加入 PATH，运行以下命令。仓库配置每 10 秒抓取一次单体后端的 `/api/actuator/prometheus`。如使用 Docker 版，先将 `prometheus.yml` 中的 `localhost:8124` 改为 `127.0.0.1:8081` 或实际映射端口。
+
+```powershell
+prometheus.exe --config.file=prometheus.yml --storage.tsdb.path=.local-demo/prometheus --web.listen-address=127.0.0.1:9090
+```
+
+2. 在另一终端设置 Grafana 解压目录。请使用独立的测试实例，避免覆盖已有数据源。以下配置自动加载数据源和仪表盘，只允许在本机匿名查看。
+
+```powershell
+$homeDir = 'D:\tools\grafana'
+$env:GF_SERVER_HTTP_ADDR = '127.0.0.1'
+$env:GF_PATHS_PROVISIONING = (Resolve-Path .\monitoring\provisioning).Path
+$env:FORGE_DASHBOARD_DIR = (Resolve-Path .\grafana).Path
+$env:GF_AUTH_ANONYMOUS_ENABLED = 'true'
+$env:GF_AUTH_ANONYMOUS_ORG_ROLE = 'Viewer'
+$env:GF_SECURITY_ADMIN_PASSWORD = [guid]::NewGuid().ToString('N')
+& "$homeDir\bin\grafana.exe" server --homepath $homeDir
+```
+
+3. 在 [抓取状态](http://127.0.0.1:9090/targets) 确认 `ai-code-forge` 为 UP。登录工作台并完成一次生成，等待至少一个抓取周期，打开 [模型监控](http://127.0.0.1:3000/d/ai-model-monitoring/forge)。按模型、应用或用户筛选请求、Token 和耗时。没有失败请求时，错误趋势和类型分布可能为空。两个终端分别按 Ctrl+C 停止监控。
 
 ## 测试
 
