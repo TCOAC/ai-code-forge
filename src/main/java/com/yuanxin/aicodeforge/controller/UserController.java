@@ -97,9 +97,10 @@ public class UserController {
         ThrowUtils.throwIf(userAddRequest == null, ErrorCode.PARAMS_ERROR);
         User user = new User();
         BeanUtil.copyProperties(userAddRequest, user);
-        // 默认密码 12345678
-        final String DEFAULT_PASSWORD = "12345678";
-        String encryptPassword = userService.getEncryptPassword(DEFAULT_PASSWORD);
+        String password = userAddRequest.getUserPassword();
+        ThrowUtils.throwIf(password == null || password.isBlank() || password.length() < 12 || password.length() > 72,
+                ErrorCode.PARAMS_ERROR, "请设置 12 至 72 位初始密码");
+        String encryptPassword = userService.getEncryptPassword(password);
         user.setUserPassword(encryptPassword);
         boolean result = userService.save(user);
         ThrowUtils.throwIf(!result, ErrorCode.OPERATION_ERROR);
@@ -115,6 +116,7 @@ public class UserController {
         ThrowUtils.throwIf(id <= 0, ErrorCode.PARAMS_ERROR);
         User user = userService.getById(id);
         ThrowUtils.throwIf(user == null, ErrorCode.NOT_FOUND_ERROR);
+        user.setUserPassword(null);
         return ResultUtils.success(user);
     }
 

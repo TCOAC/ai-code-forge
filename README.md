@@ -13,6 +13,10 @@
 
 按[运行指南](RUNNING.md)准备依赖后，在仓库根目录双击 [start-ai-code-forge.cmd](start-ai-code-forge.cmd)。脚本会启动单体后端、前端、MySQL、Redis 和部署预览服务，检查通过后自动打开[工作台](http://127.0.0.1:5174/)。双击 [stop-ai-code-forge.cmd](stop-ai-code-forge.cmd) 停止服务并保留数据。
 
+## 管理员操作
+
+管理员可以查询用户、调整应用信息与精选状态、删除应用、按应用查询对话记录。调用 `POST /api/user/add` 创建用户时，需在请求体中提供 12 至 72 位的 `userPassword`。用户详情接口不返回密码摘要。
+
 ## API 配置
 
 注册、登录和查看应用无需密钥。单体版可用一个[阿里云百炼北京 API Key](https://bailian.console.aliyun.com/cn-beijing/model/settings/api-key)完成路由和代码生成。请在同一业务空间确认 [Flash](https://help.aliyun.com/zh/model-studio/qwen3-6-flash) 和 [Plus](https://help.aliyun.com/zh/model-studio/qwen3-6-plus) 的调用权限、额度及[地域设置](https://help.aliyun.com/zh/model-studio/get-api-key)。
@@ -39,7 +43,7 @@ $env:DASHSCOPE_API_KEY = [System.Net.NetworkCredential]::new('', (Read-Host 'Das
 | 功能 | 配置方法 |
 | --- | --- |
 | Logo 生成 | 复用 `DASHSCOPE_API_KEY`，确认业务空间可调用 [wan2.2-t2i-flash](https://help.aliyun.com/zh/model-studio/wan2-2-t2i-flash)。 |
-| 素材搜索 | 将已有的 [Pexels API Key](https://www.pexels.com/api/) 设置为后端环境变量 `PEXELS_API_KEY`。官网目前暂停发放新 Key，可跳过。 |
+| 素材搜索 | 未配置 Pexels 时，配图工具默认通过 [Openverse](https://openverse.org/) 搜索 CC0 和公共领域标记的缩略图，无需额外密钥。可设置后端环境变量 `PEXELS_API_KEY` 切换到 Pexels。发布前请核对原图授权。 |
 | 云端封面 | [创建 COS 存储桶](https://cloud.tencent.com/document/product/436/14106)，在同一配置文件的 `cos.client` 下设置 `host`（含 HTTPS 协议）、`bucket`（含 APPID）、`region`、`secretId` 和 `secretKey`。使用[限定权限的子账号](https://cloud.tencent.com/document/product/436/30749)。 |
 
 一键脚本检测到 Chrome 时优先生成本地封面。验证云端封面时，按[手动启动指南](RUNNING.md)启动后端，不设置 `CODE_LOCAL_BROWSER`。密钥只供后端使用，请勿写入前端变量或提交至 Git。

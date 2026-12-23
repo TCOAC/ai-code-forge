@@ -227,6 +227,7 @@ declare namespace API {
   }
 
   type UserAddRequest = {
+    userPassword: string
     userName?: string
     userAccount?: string
     userAvatar?: string

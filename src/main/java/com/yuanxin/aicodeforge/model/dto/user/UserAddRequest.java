@@ -20,6 +20,10 @@ public class UserAddRequest implements Serializable {
      */
     private String userAccount;
 
+    @lombok.ToString.Exclude
+    @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
+    private String userPassword;
+
     /**
      * 用户头像
      */
