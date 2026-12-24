@@ -55,6 +55,9 @@ import java.util.stream.Collectors;
 @Slf4j
 public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppService {
 
+    @Resource
+    private org.springframework.cache.CacheManager cacheManager;
+
     @Value("${code.deploy-host:http://127.0.0.1:8181}")
     private String deployHost;
 
@@ -210,6 +213,13 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
             updateApp.setId(appId);
             updateApp.setCover(screenshotUrl);
             boolean updated = this.updateById(updateApp);
+            // A visitor may have cached the old cover while the screenshot was being taken.
+            if (updated) {
+                org.springframework.cache.Cache cache = cacheManager.getCache("good_app_page");
+                if (cache != null) {
+                    cache.clear();
+                }
+            }
             ThrowUtils.throwIf(!updated, ErrorCode.OPERATION_ERROR, "更新应用封面字段失败");
         });
     }

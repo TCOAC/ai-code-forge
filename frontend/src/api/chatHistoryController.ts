@@ -34,3 +34,10 @@ export async function listAppChatHistory(
     ...(options || {}),
   })
 }
+
+export function deleteChatHistoryByAdmin(id: number | string) {
+  return request<{code:number; data:boolean; message?:string}>('/chatHistory/admin/delete', {
+    method: 'POST',
+    data: {id},
+  })
+}

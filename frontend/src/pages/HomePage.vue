@@ -1,19 +1,81 @@
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, watch, nextTick, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import { useLoginUserStore } from '@/stores/loginUser'
 import { addApp, listMyAppVoByPage, listGoodAppVoByPage } from '@/api/appController'
 import { getDeployUrl } from '@/config/env'
 import AppCard from '@/components/AppCard.vue'
+import WorkflowDemo from '@/components/WorkflowDemo.vue'
+import DemoGallery from '@/components/DemoGallery.vue'
 
 const router = useRouter()
 const loginUserStore = useLoginUserStore()
 
 // 用户提示词
-const userPrompt = ref('')
-const creating = ref(false)
+const draftKey = 'forge:prompt'
+const userPrompt = ref(sessionStorage.getItem(draftKey) || '')
+const editor = ref<HTMLTextAreaElement>()
+watch(userPrompt, (value) => sessionStorage.setItem(draftKey, value))
 
+const examples = [
+  {
+    id: 'html',
+    title: '云端明信片',
+    type: 'HTML 单页',
+    prompt:
+      '制作一张深色的 SKYDIVE 电子明信片，使用渐变夜空、白色山脉剪影和居中标题，用一个 HTML 文件实现。',
+  },
+  {
+    id: 'multi_file',
+    title: '日出与日落',
+    type: '多文件网站',
+    prompt:
+      '用独立的 HTML、CSS 和 JavaScript 文件创建一个日出主题的风景网站，可以一键切换日出和日落。',
+  },
+  {
+    id: 'vue_project',
+    title: '云端影展',
+    type: 'Vue 应用',
+    prompt:
+      '用 Vue 3 开发一个在线影展，展示渐变色作品卡片，支持搜索、收藏、取消收藏和查看收藏列表。',
+  },
+]
+const active = ref<(typeof examples)[number]>()
+
+const creating = ref(false)
+const runningWorkflow = ref(false)
+const showWorkflow = import.meta.env.VITE_WORKFLOW_ENABLED !== 'false'
+
+const sourceFile = ref('')
+const sourceText = ref('')
+const files = computed(() =>
+  active.value?.id === 'vue_project'
+    ? ['src/App.vue']
+    : active.value?.id === 'multi_file'
+      ? ['index.html', 'style.css', 'script.js']
+      : ['index.html'],
+)
+watch(active, () => {
+  sourceFile.value = ''
+})
+watch(sourceFile, async (file, _, onCleanup) => {
+  if (!file || !active.value) return
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  sourceText.value = '加载中…'
+  try {
+    const path = active.value.id === 'vue_project' ? 'App.vue.txt' : file
+    const res = await fetch('/examples/' + active.value.id + '/' + path, {
+      signal: controller.signal,
+    })
+    if (!res.ok) throw new Error()
+    const content = await res.text()
+    if (!controller.signal.aborted) sourceText.value = content
+  } catch {
+    if (!controller.signal.aborted) sourceText.value = '源码预览暂不可用，请下载源码查看。'
+  }
+})
 // 我的应用数据
 const myApps = ref<API.AppVO[]>([])
 const myAppsPage = reactive({
@@ -32,20 +94,24 @@ const featuredAppsPage = reactive({
 
 // 设置提示词
 const setPrompt = (prompt: string) => {
+  active.value = undefined
   userPrompt.value = prompt
+  nextTick(() => {
+    editor.value?.focus()
+    editor.value?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  })
 }
-
-// 优化提示词功能已移除
 
 // 创建应用
 const createApp = async () => {
+  if (creating.value || runningWorkflow.value) return
   if (!userPrompt.value.trim()) {
     message.warning('请输入应用描述')
     return
   }
 
   if (!loginUserStore.loginUser.id) {
-    message.warning('请先登录')
+    message.info('已保留描述，登录后可继续生成')
     await router.push('/user/login')
     return
   }
@@ -57,6 +123,7 @@ const createApp = async () => {
     })
 
     if (res.data.code === 0 && res.data.data) {
+      sessionStorage.removeItem(draftKey)
       message.success('应用创建成功')
       // 跳转到对话页面，确保ID是字符串类型
       const appId = String(res.data.data)
@@ -129,30 +196,13 @@ const viewWork = (app: API.AppVO) => {
   }
 }
 
-// 格式化时间函数已移除，不再需要显示创建时间
-
-// 页面加载时获取数据
 onMounted(() => {
-  loadMyApps()
   loadFeaturedApps()
-
-  // 鼠标跟随光效
-  const handleMouseMove = (e: MouseEvent) => {
-    const { clientX, clientY } = e
-    const { innerWidth, innerHeight } = window
-    const x = (clientX / innerWidth) * 100
-    const y = (clientY / innerHeight) * 100
-
-    document.documentElement.style.setProperty('--mouse-x', `${x}%`)
-    document.documentElement.style.setProperty('--mouse-y', `${y}%`)
-  }
-
-  document.addEventListener('mousemove', handleMouseMove)
-
-  // 清理事件监听器
-  return () => {
-    document.removeEventListener('mousemove', handleMouseMove)
-  }
+  loadMyApps().finally(() => {
+    const hash = router.currentRoute.value.hash
+    if (hash === '#works' || hash === '#examples')
+      nextTick(() => document.getElementById(hash.slice(1))?.scrollIntoView())
+  })
 })
 </script>
 
@@ -162,27 +212,39 @@ onMounted(() => {
       <!-- 网站标题和描述 -->
       <div class="hero-section">
         <h1 class="hero-title">AI 应用生成平台</h1>
-        <p class="hero-description">一句话轻松创建网站应用</p>
-      </div>
 
-      <!-- 用户提示词输入框 -->
+        <p class="hero-description">描述你的想法，生成可编辑、可下载、可发布的网站。</p>
+      </div>
       <div class="input-section">
-        <a-textarea
-          v-model:value="userPrompt"
-          placeholder="帮我创建个人博客网站"
-          :rows="4"
-          :maxlength="1000"
-          class="prompt-input"
+        <textarea
+          v-model="userPrompt"
+          ref="editor"
+          aria-label="应用描述"
+          placeholder="想做一个什么样的网站？例如，帮我做一个旅行摄影作品集…"
+          rows="3"
+          maxlength="1000"
+          @keydown.ctrl.enter.prevent="createApp"
         />
         <div class="input-actions">
-          <a-button type="primary" size="large" @click="createApp" :loading="creating">
-            <template #icon>
-              <span>↑</span>
-            </template>
-          </a-button>
+          <span>{{ userPrompt.length }} / 1000</span>
+          <a-space :size="8">
+            <WorkflowDemo
+              v-if="showWorkflow"
+              :prompt="userPrompt"
+              :disabled="creating"
+              @busy="runningWorkflow = $event"
+            />
+            <a-button
+              type="primary"
+              size="large"
+              @click="createApp"
+              :loading="creating"
+              :disabled="runningWorkflow"
+              >开始生成 ↑</a-button
+            ></a-space
+          >
         </div>
       </div>
-
       <!-- 快捷按钮 -->
       <div class="quick-actions">
         <a-button
@@ -223,8 +285,7 @@ onMounted(() => {
         >
       </div>
 
-      <!-- 我的作品 -->
-      <div class="section">
+      <div v-if="myApps.length" id="works" class="section">
         <h2 class="section-title">我的作品</h2>
         <div class="app-grid">
           <AppCard
@@ -235,7 +296,7 @@ onMounted(() => {
             @view-work="viewWork"
           />
         </div>
-        <div class="pagination-wrapper">
+        <div class="pagination-wrapper" v-if="myAppsPage.total > myAppsPage.pageSize">
           <a-pagination
             v-model:current="myAppsPage.current"
             v-model:page-size="myAppsPage.pageSize"
@@ -247,8 +308,73 @@ onMounted(() => {
         </div>
       </div>
 
-      <!-- 精选案例 -->
-      <div class="section">
+      <section class="section" id="examples">
+        <div class="section-head">
+          <h2 class="section-title">示例作品</h2>
+          <span>点击预览 · 无需登录</span>
+        </div>
+        <div class="app-grid">
+          <article class="example" v-for="sample in examples" :key="sample.id">
+            <button class="cover" :aria-label="'预览' + sample.title" @click="active = sample">
+              <img :src="'/examples/' + sample.id + '.png'" :alt="sample.title" />
+              <span>查看演示 ↗</span>
+            </button>
+            <div class="caption">
+              <div>
+                <h3>{{ sample.title }}</h3>
+                <small>{{ sample.type }}</small>
+              </div>
+              <a-button @click="setPrompt(sample.prompt)">使用同款</a-button>
+            </div>
+          </article>
+        </div>
+      </section>
+      <div v-if="!myApps.length" id="works" class="section mine">
+        <h2 class="section-title">我的作品</h2>
+        <RouterLink v-if="!loginUserStore.loginUser.id" to="/user/login"
+          >登录后查看作品，继续编辑与发布 →</RouterLink
+        >
+        <button v-else @click="editor?.focus()">
+          从上方示例选择「使用同款」，开始创建第一个作品 ↑
+        </button>
+      </div>
+      <a-modal
+        :transition-name="''"
+        :open="!!active"
+        :title="active?.title"
+        width="980px"
+        :destroy-on-close="true"
+        @cancel="active = undefined"
+      >
+        <div v-if="active" class="source-files">
+          <button :aria-pressed="!sourceFile" @click="sourceFile = ''">运行预览</button>
+          <button
+            v-for="file in files"
+            :key="file"
+            :aria-pressed="sourceFile === file"
+            @click="sourceFile = file"
+          >
+            {{ file }}
+          </button>
+        </div>
+        <pre v-if="sourceFile" class="preview-stage source-code">{{ sourceText }}</pre>
+        <div v-if="active" v-show="!sourceFile" class="preview-stage">
+          <DemoGallery v-if="active.id === 'vue_project'" />
+          <iframe
+            v-else
+            sandbox="allow-scripts"
+            :title="active.title"
+            :src="'/examples/' + active.id + '/index.html'"
+          ></iframe>
+        </div>
+        <template #footer
+          ><a-space v-if="active">
+            <a :href="'/examples/' + active.id + '.zip'" download>下载源码</a>
+            <a-button type="primary" @click="setPrompt(active.prompt)">使用同款</a-button>
+          </a-space></template
+        >
+      </a-modal>
+      <div v-if="featuredApps.length" class="section">
         <h2 class="section-title">精选案例</h2>
         <div class="featured-grid">
           <AppCard
@@ -260,7 +386,7 @@ onMounted(() => {
             @view-work="viewWork"
           />
         </div>
-        <div class="pagination-wrapper">
+        <div class="pagination-wrapper" v-if="featuredAppsPage.total > featuredAppsPage.pageSize">
           <a-pagination
             v-model:current="featuredAppsPage.current"
             v-model:page-size="featuredAppsPage.pageSize"
@@ -276,301 +402,255 @@ onMounted(() => {
 </template>
 
 <style scoped>
-#homePage {
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  min-height: 100vh;
-  background:
-    linear-gradient(180deg, #f8fafc 0%, #f1f5f9 8%, #e2e8f0 20%, #cbd5e1 100%),
-    radial-gradient(circle at 20% 80%, rgba(59, 130, 246, 0.15) 0%, transparent 50%),
-    radial-gradient(circle at 80% 20%, rgba(139, 92, 246, 0.12) 0%, transparent 50%),
-    radial-gradient(circle at 40% 40%, rgba(16, 185, 129, 0.08) 0%, transparent 50%);
-  position: relative;
-  overflow: hidden;
-}
-
-/* 科技感网格背景 */
-#homePage::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background-image:
-    linear-gradient(rgba(59, 130, 246, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(59, 130, 246, 0.05) 1px, transparent 1px),
-    linear-gradient(rgba(139, 92, 246, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(139, 92, 246, 0.04) 1px, transparent 1px);
-  background-size:
-    100px 100px,
-    100px 100px,
-    20px 20px,
-    20px 20px;
-  pointer-events: none;
-  animation: gridFloat 20s ease-in-out infinite;
-}
-
-/* 动态光效 */
-#homePage::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background:
-    radial-gradient(
-      600px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
-      rgba(59, 130, 246, 0.08) 0%,
-      rgba(139, 92, 246, 0.06) 40%,
-      transparent 80%
-    ),
-    linear-gradient(45deg, transparent 30%, rgba(59, 130, 246, 0.04) 50%, transparent 70%),
-    linear-gradient(-45deg, transparent 30%, rgba(139, 92, 246, 0.04) 50%, transparent 70%);
-  pointer-events: none;
-  animation: lightPulse 8s ease-in-out infinite alternate;
-}
-
-@keyframes gridFloat {
-  0%,
-  100% {
-    transform: translate(0, 0);
+@media (max-width: 440px) {
+  .input-actions > span {
+    display: none;
   }
-  50% {
-    transform: translate(5px, 5px);
+  .input-actions {
+    justify-content: flex-end !important;
   }
 }
 
-@keyframes lightPulse {
-  0% {
-    opacity: 0.3;
-  }
-  100% {
-    opacity: 0.7;
-  }
+.source-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0;
 }
-
-.container {
-  max-width: 1200px;
-  margin: 0 auto;
+.source-files button {
+  padding: 6px 11px;
+  border: none;
+  border-radius: 8px;
+  color: #394565;
+  background: #f4f6fc;
+  cursor: pointer;
+  font-size: 14px;
+}
+.source-files button[aria-pressed='true'] {
+  background: #4558df;
+  color: white;
+}
+.preview-stage.source-code {
+  background: #111b36;
+  color: #d4ebff;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font:
+    14px/1.7 Consolas,
+    monospace;
   padding: 20px;
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  box-sizing: border-box;
 }
 
-/* 移除居中光束效果 */
-
-/* 英雄区域 */
+#homePage {
+  min-height: calc(100vh - 64px);
+  padding: clamp(35px, 5vh, 78px) 20px 60px;
+  background:
+    linear-gradient(#fff0 30%, #f6f9ff 95%),
+    linear-gradient(#4670dd09 1px, transparent 1px) 0 0/32px 32px,
+    linear-gradient(90deg, #4670dd09 1px, transparent 1px) 0 0/32px 32px,
+    radial-gradient(ellipse at 80% 35%, #e5e1ff, transparent 52%),
+    radial-gradient(ellipse at 22% 38%, #d9f1ff, transparent 49%),
+    #f3f6ff;
+  color: #17264b;
+}
+.container {
+  max-width: 1080px;
+  margin: auto;
+}
 .hero-section {
   text-align: center;
-  padding: 80px 0 60px;
-  margin-bottom: 28px;
-  color: #1e293b;
-  position: relative;
-  overflow: hidden;
 }
-
-.hero-section::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background:
-    radial-gradient(ellipse 800px 400px at center, rgba(59, 130, 246, 0.12) 0%, transparent 70%),
-    linear-gradient(45deg, transparent 30%, rgba(139, 92, 246, 0.05) 50%, transparent 70%),
-    linear-gradient(-45deg, transparent 30%, rgba(16, 185, 129, 0.04) 50%, transparent 70%);
-  animation: heroGlow 10s ease-in-out infinite alternate;
-}
-
-@keyframes heroGlow {
-  0% {
-    opacity: 0.6;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1.02);
-  }
-}
-
-@keyframes rotate {
-  0% {
-    transform: translate(-50%, -50%) rotate(0deg);
-  }
-  100% {
-    transform: translate(-50%, -50%) rotate(360deg);
-  }
-}
-
 .hero-title {
-  font-size: 56px;
-  font-weight: 700;
-  margin: 0 0 20px;
-  line-height: 1.2;
-  background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 50%, #10b981 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+  font-weight: 800;
+  font-size: clamp(30px, 4vw, 46px);
+  line-height: 1.28;
+  letter-spacing: 1px;
+  background: linear-gradient(110deg, #336ff4 25%, #884ae7 65%, #5c78f5);
   background-clip: text;
-  letter-spacing: -1px;
-  position: relative;
-  z-index: 2;
-  animation: titleShimmer 3s ease-in-out infinite;
-}
-
-@keyframes titleShimmer {
-  0%,
-  100% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-}
-
-.hero-description {
-  font-size: 20px;
+  color: transparent;
   margin: 0;
-  opacity: 0.8;
-  color: #64748b;
-  position: relative;
-  z-index: 2;
 }
-
-/* 输入区域 */
-.input-section {
-  position: relative;
-  margin: 0 auto 24px;
-  max-width: 800px;
-}
-
-.prompt-input {
-  border-radius: 16px;
-  border: none;
+.hero-description {
   font-size: 16px;
-  padding: 20px 60px 20px 20px;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(20px);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+  margin: 12px 0 26px;
+  color: #5b6b85;
 }
-
-.prompt-input:focus {
-  background: rgba(255, 255, 255, 1);
-  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.3);
-  transform: translateY(-2px);
+.input-section {
+  margin: auto;
+  max-width: 780px;
+  padding: 20px 20px 16px;
+  border: 1px solid #fff;
+  border-radius: 19px;
+  background: white;
+  box-shadow: 0 12px 42px #334b8421;
 }
-
-.input-actions {
-  position: absolute;
-  bottom: 12px;
-  right: 12px;
+.input-section:focus-within {
+  border-color: #9dabfa;
+}
+textarea {
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.6;
+  outline: none;
+  resize: none;
+  width: 100%;
+  border: none;
+  color: #273353;
+}
+textarea::placeholder {
+  color: #8995ae;
+}
+.input-actions,
+.section-head,
+.caption {
   display: flex;
-  gap: 8px;
+  justify-content: space-between;
   align-items: center;
 }
-
-/* 快捷按钮 */
+.input-actions {
+  font-size: 12px;
+  color: #75839d;
+}
+.input-actions button.ant-btn-primary {
+  border-radius: 11px;
+  background: #4164ef;
+  font-size: 15px;
+}
 .quick-actions {
   display: flex;
-  gap: 12px;
   justify-content: center;
-  margin-bottom: 60px;
   flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px auto 34px;
 }
-
-.quick-actions .ant-btn {
-  border-radius: 25px;
-  padding: 8px 20px;
-  height: auto;
-  background: rgba(255, 255, 255, 0.8);
-  border: 1px solid rgba(59, 130, 246, 0.2);
-  color: #475569;
-  backdrop-filter: blur(15px);
-  transition: all 0.3s;
-  position: relative;
-  overflow: hidden;
+.quick-actions button {
+  background: #ffffffc9;
+  border-color: #dfe6fa;
+  border-radius: 24px;
+  color: #475778;
 }
-
-.quick-actions .ant-btn::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.1), transparent);
-  transition: left 0.5s;
+.quick-actions button:hover {
+  color: #3459df;
+  border-color: #7998ff;
 }
-
-.quick-actions .ant-btn:hover::before {
-  left: 100%;
-}
-
-.quick-actions .ant-btn:hover {
-  background: rgba(255, 255, 255, 0.9);
-  border-color: rgba(59, 130, 246, 0.4);
-  color: #3b82f6;
-  transform: translateY(-2px);
-  box-shadow: 0 8px 25px rgba(59, 130, 246, 0.2);
-}
-
-/* 区域标题 */
 .section {
-  margin-bottom: 60px;
+  margin-top: 28px;
 }
-
 .section-title {
-  font-size: 32px;
-  font-weight: 600;
-  margin-bottom: 32px;
-  color: #1e293b;
+  font-weight: 700;
+  font-size: 23px;
+  color: #17264b;
+  margin: 0;
 }
-
-/* 我的作品网格 */
-.app-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 24px;
-  margin-bottom: 32px;
+.section-head span,
+.caption small {
+  font-size: 13px;
+  color: #63728c;
 }
-
-/* 精选案例网格 */
+.app-grid,
 .featured-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 24px;
-  margin-bottom: 32px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  margin-top: 15px;
 }
-
-/* 分页 */
+.example {
+  background: white;
+  border-radius: 16px;
+  box-shadow: 0 7px 26px #1c345410;
+  overflow: hidden;
+  border: 1px solid #e0e7fa;
+}
+.cover {
+  position: relative;
+  display: block;
+  border: 0;
+  padding: 0;
+  width: 100%;
+  cursor: pointer;
+  overflow: hidden;
+  aspect-ratio: 1.95;
+}
+.cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+  transition: transform 0.25s;
+}
+.cover:hover img {
+  transform: scale(1.045);
+}
+.cover span {
+  position: absolute;
+  bottom: 10px;
+  right: 12px;
+  border-radius: 16px;
+  background: #091636b0;
+  padding: 4px 11px;
+  color: white;
+  font-size: 12px;
+}
+.caption {
+  padding: 14px 16px;
+}
+.caption h3 {
+  margin: 0 0 3px;
+  font-size: 17px;
+  color: #16223e;
+}
+.caption button {
+  color: #4055cc;
+  border-color: #dfe5fb;
+  border-radius: 8px;
+}
+.mine a,
+.mine button {
+  display: block;
+  padding: 10px 0;
+  color: #4357b9;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.preview-stage {
+  height: min(60vh, 600px);
+  overflow: auto;
+  background: #f8f9ff;
+  border-radius: 10px;
+}
+.preview-stage iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
 .pagination-wrapper {
-  display: flex;
-  justify-content: center;
-  margin-top: 32px;
+  text-align: center;
+  margin-top: 20px;
 }
-
-/* 响应式设计 */
-@media (max-width: 768px) {
-  .hero-title {
-    font-size: 32px;
-  }
-
-  .hero-description {
-    font-size: 16px;
-  }
-
+@media (max-width: 760px) {
   .app-grid,
   .featured-grid {
     grid-template-columns: 1fr;
   }
-
+  .hero-description {
+    font-size: 14px;
+  }
   .quick-actions {
-    justify-content: center;
+    gap: 7px;
+  }
+  .quick-actions button {
+    font-size: 13px;
+    padding: 0 10px;
+  }
+  .section-title {
+    font-size: 20px;
+  }
+  .input-section {
+    padding: 14px;
+  }
+  .section-head span {
+    font-size: 12px;
   }
 }
 </style>

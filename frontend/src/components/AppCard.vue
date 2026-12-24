@@ -3,7 +3,7 @@
     <div class="app-preview">
       <img v-if="app.cover" :src="app.cover" :alt="app.appName" />
       <div v-else class="app-placeholder">
-        <span>🤖</span>
+        <span>{{ app.codeGenType || 'Web' }}</span>
       </div>
       <div class="app-overlay">
         <a-space>
@@ -90,8 +90,13 @@ const handleViewWork = () => {
 }
 
 .app-placeholder {
-  font-size: 48px;
-  color: #d9d9d9;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(112deg, #293867, #5a58ac 60%, #a892ef);
+  color: #fff;
+  font: 600 24px monospace;
 }
 
 .app-overlay {
@@ -145,5 +150,16 @@ const handleViewWork = () => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.app-card:focus-within .app-overlay {
+  opacity: 1;
+}
+@media (hover: none) {
+  .app-card .app-overlay {
+    opacity: 1;
+    background: linear-gradient(transparent 45%, #1e1a558c);
+    align-items: end;
+    padding-bottom: 14px;
+  }
 }
 </style>

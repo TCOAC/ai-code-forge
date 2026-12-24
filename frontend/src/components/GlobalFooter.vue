@@ -8,7 +8,7 @@
           rel="noopener noreferrer"
           class="author-link"
         >
-          AI Code Forge · YuanXin
+          AI Code Forge
         </a>
       </p>
     </div>

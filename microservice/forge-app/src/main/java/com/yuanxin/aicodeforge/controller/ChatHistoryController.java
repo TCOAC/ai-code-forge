@@ -4,6 +4,9 @@ import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.yuanxin.aicodeforge.annotation.AuthCheck;
 import com.yuanxin.aicodeforge.common.BaseResponse;
+import com.yuanxin.aicodeforge.common.DeleteRequest;
+import dev.langchain4j.store.memory.chat.ChatMemoryStore;
+import org.springframework.transaction.annotation.Transactional;
 import com.yuanxin.aicodeforge.common.ResultUtils;
 import com.yuanxin.aicodeforge.constant.UserConstant;
 import com.yuanxin.aicodeforge.exception.ErrorCode;
@@ -30,6 +33,23 @@ public class ChatHistoryController {
 
     @Resource
     private ChatHistoryService chatHistoryService;
+
+    @Resource
+    private ChatMemoryStore redisChatMemoryStore;
+
+    @PostMapping("/admin/delete")
+    @AuthCheck(mustRole = UserConstant.ADMIN_ROLE)
+    @Transactional(rollbackFor = Exception.class)
+    public BaseResponse<Boolean> deleteHistory(@RequestBody DeleteRequest request) {
+        ThrowUtils.throwIf(request == null || request.getId() == null || request.getId() <= 0,
+                ErrorCode.PARAMS_ERROR);
+        ChatHistory history = chatHistoryService.getById(request.getId());
+        ThrowUtils.throwIf(history == null, ErrorCode.NOT_FOUND_ERROR);
+        ThrowUtils.throwIf(!chatHistoryService.removeById(request.getId()), ErrorCode.OPERATION_ERROR);
+        // The next turn rebuilds only this app's conversation from non-deleted records.
+        redisChatMemoryStore.deleteMessages(history.getAppId());
+        return ResultUtils.success(true);
+    }
 
     /**
      * 分页查询某个应用的对话历史（游标查询）

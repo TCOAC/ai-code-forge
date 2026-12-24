@@ -9,7 +9,7 @@ import com.yuanxin.aicodeforge.exception.ErrorCode;
 import com.yuanxin.aicodeforge.model.enums.CodeGenTypeEnum;
 import com.yuanxin.aicodeforge.service.ChatHistoryService;
 import com.yuanxin.aicodeforge.utils.SpringContextUtil;
-import dev.langchain4j.community.store.memory.chat.redis.RedisChatMemoryStore;
+import dev.langchain4j.store.memory.chat.ChatMemoryStore;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import dev.langchain4j.model.chat.ChatModel;
@@ -33,7 +33,7 @@ public class AiCodeGeneratorServiceFactory {
     private ChatModel chatModel;
 
     @Resource
-    private RedisChatMemoryStore redisChatMemoryStore;
+    private ChatMemoryStore redisChatMemoryStore;
 
     @Resource
     private ChatHistoryService chatHistoryService;

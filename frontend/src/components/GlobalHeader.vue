@@ -2,7 +2,7 @@
   <a-layout-header class="header">
     <a-row :wrap="false">
       <!-- 左侧：Logo和标题 -->
-      <a-col flex="200px">
+      <a-col flex="none">
         <RouterLink to="/">
           <div class="header-left">
             <img class="logo" src="@/assets/logo.png" alt="Logo" />
@@ -11,7 +11,7 @@
         </RouterLink>
       </a-col>
       <!-- 中间：导航菜单 -->
-      <a-col flex="auto">
+      <a-col flex="auto" style="min-width: 0">
         <a-menu
           v-model:selectedKeys="selectedKeys"
           mode="horizontal"
@@ -20,13 +20,17 @@
         />
       </a-col>
       <!-- 右侧：用户操作区域 -->
-      <a-col>
+      <a-col flex="none">
         <div class="user-login-status">
           <div v-if="loginUserStore.loginUser.id">
-            <a-dropdown>
+            <a-dropdown :trigger="['click']">
               <a-space>
-                <a-avatar :src="loginUserStore.loginUser.userAvatar" />
-                {{ loginUserStore.loginUser.userName ?? '无名' }}
+                <a-avatar :src="loginUserStore.loginUser.userAvatar">{{
+                  (loginUserStore.loginUser.userName || '我').slice(0, 1)
+                }}</a-avatar>
+                <span class="account-name">{{
+                  loginUserStore.loginUser.userName || '我的账号'
+                }}</span>
               </a-space>
               <template #overlay>
                 <a-menu>
@@ -39,7 +43,15 @@
             </a-dropdown>
           </div>
           <div v-else>
-            <a-button type="primary" href="/user/login">登录</a-button>
+            <a-space :size="14">
+              <RouterLink v-if="local" class="demo" :to="accountLink('/user/register', true)"
+                >体验账号</RouterLink
+              >
+              <RouterLink class="signup" :to="accountLink('/user/register')">注册</RouterLink>
+              <a-button type="primary" @click="router.push(accountLink('/user/login'))"
+                >登录</a-button
+              >
+            </a-space>
           </div>
         </div>
       </a-col>
@@ -57,11 +69,17 @@ import { LogoutOutlined, HomeOutlined } from '@ant-design/icons-vue'
 
 const loginUserStore = useLoginUserStore()
 const router = useRouter()
+const local = ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)
+const accountLink = (path: string, demo = false) => {
+  const current = router.currentRoute.value
+  const redirect = current.path.startsWith('/user/') ? current.query.redirect : current.fullPath
+  return { path, query: { redirect, demo: demo ? '1' : undefined } }
+}
 // 当前选中菜单
 const selectedKeys = ref<string[]>(['/'])
 // 监听路由变化，更新当前选中菜单
 router.afterEach((to, from, next) => {
-  selectedKeys.value = [to.path]
+  selectedKeys.value = [to.path + to.hash]
 })
 
 // 菜单配置项
@@ -72,6 +90,8 @@ const originItems = [
     label: '主页',
     title: '主页',
   },
+  { key: '/#works', label: '我的作品', title: '我的作品' },
+  { key: '/#examples', label: '示例作品', title: '示例作品' },
   {
     key: '/admin/userManage',
     label: '用户管理',
@@ -81,6 +101,11 @@ const originItems = [
     key: '/admin/appManage',
     label: '应用管理',
     title: '应用管理',
+  },
+  {
+    key: '/admin/chatManage',
+    label: '对话管理',
+    title: '对话管理',
   },
   {
     key: 'others',
@@ -112,6 +137,10 @@ const handleMenuClick: MenuProps['onClick'] = (e) => {
   selectedKeys.value = [key]
   // 跳转到对应页面
   if (key.startsWith('/')) {
+    if (key.startsWith('/#') && router.currentRoute.value.path === '/') {
+      document.getElementById(key.substring(2))?.scrollIntoView({ behavior: 'smooth' })
+      return
+    }
     router.push(key)
   }
 }
@@ -132,6 +161,80 @@ const doLogout = async () => {
 </script>
 
 <style scoped>
+.user-login-status :deep(.ant-avatar) {
+  background: linear-gradient(125deg, #6275ed, #6852c1);
+}
+.user-login-status .account-name {
+  max-width: 110px;
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+@media (max-width: 650px) {
+  .user-login-status .account-name {
+    display: none;
+  }
+}
+
+.demo {
+  font-size: 14px;
+  color: #514dc4;
+}
+@media (max-width: 560px) {
+  .demo {
+    font-size: 13px;
+  }
+  .title {
+    margin-left: 6px !important;
+    font-size: 16px !important;
+  }
+  .logo-mark {
+    width: 32px !important;
+    height: 32px !important;
+  }
+  .account-name {
+    display: none;
+  }
+}
+
+.header-left {
+  margin-right: 24px;
+}
+@media (max-width: 650px) {
+  .header {
+    padding: 0 12px !important;
+  }
+  .header-left {
+    gap: 5px !important;
+    margin-right: 8px;
+  }
+  .header-left .site-title {
+    font-size: 15px;
+  }
+  .logo {
+    height: 30px !important;
+    width: 30px !important;
+  }
+}
+
+.signup {
+  color: #445178;
+  font-size: 14px;
+}
+.user-login-status {
+  cursor: pointer;
+}
+@media (max-width: 650px) {
+  .signup {
+    display: none;
+  }
+  .user-login-status {
+    white-space: nowrap;
+  }
+}
+
 .header {
   background: #fff;
   padding: 0 24px;

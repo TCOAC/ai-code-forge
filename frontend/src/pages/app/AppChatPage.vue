@@ -384,6 +384,7 @@ const fetchAppInfo = async () => {
       // 检查是否需要自动发送初始提示词
       // 只有在是自己的应用且没有对话历史时才自动发送
       if (
+          route.query.view !== '1' &&
           appInfo.value.initPrompt &&
           isOwner.value &&
           messages.value.length === 0 &&

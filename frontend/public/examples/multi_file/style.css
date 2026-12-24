@@ -1,0 +1,29 @@
+* { margin: 0; box-sizing: border-box; }
+body {
+  min-height: 100vh; display: flex; flex-direction: column;
+  color: #fff; font-family: system-ui; text-align: center;
+  transition: background 0.8s; padding-bottom: 20px;
+}
+.sunrise { background: linear-gradient(180deg, #ff9a56 0%, #fad0c4 100%); }
+.sunset  { background: linear-gradient(180deg, #2b1055 0%, #d55c82 100%); }
+h1 { padding: 20px 0 10px; font-weight: 300; letter-spacing: 4px; }
+main { flex: 1; position: relative; overflow: hidden; }
+.sun {
+  position: absolute; left: 50%; top: 35%; width: 8vmin; height: 8vmin;
+  border-radius: 50%; transform: translate(-50%, -50%);
+  background: radial-gradient(circle, #ffd700, #ff5e00);
+  box-shadow: 0 0 40px #ff9800aa; transition: all 0.8s ease;
+}
+.sunset .sun { top: 60%; background: radial-gradient(circle, #ffb700, #e53935); box-shadow: 0 0 50px #ff5722aa; }
+.mt {
+  position: absolute; bottom: 0; width: 100%; height: 30vh;
+  background: #2d1b20; clip-path: polygon(0 100%,0 40%,20% 65%,40% 20%,60% 80%,80% 30%,100% 60%,100% 100%);
+  transition: background 0.8s;
+}
+.sunset .mt { background: #0f0614; }
+button {
+  padding: 12px 30px; border: none; background: rgba(255,255,255,0.2);
+  backdrop-filter: blur(8px); color: #fff; border-radius: 30px; cursor: pointer; font-size: 1rem;
+}
+button:hover { background: rgba(255,255,255,0.4); }
+@media (max-width: 600px) { .mt { height: 35vh; } }

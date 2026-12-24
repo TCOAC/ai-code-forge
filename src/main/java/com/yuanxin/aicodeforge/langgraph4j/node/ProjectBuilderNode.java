@@ -43,7 +43,7 @@ public class ProjectBuilderNode {
                 }
             } catch (Exception e) {
                 log.error("Vue 项目构建异常: {}", e.getMessage(), e);
-                buildResultDir = generatedCodeDir; // 异常时返回原路径
+                throw new BusinessException(ErrorCode.SYSTEM_ERROR, "Vue 项目构建失败");
             }
             // 更新状态
             context.setCurrentStep("项目构建");

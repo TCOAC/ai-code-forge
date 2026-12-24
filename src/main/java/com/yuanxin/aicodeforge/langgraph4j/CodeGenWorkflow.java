@@ -18,6 +18,8 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import reactor.core.publisher.Flux;
 
 import java.io.IOException;
+import org.springframework.http.codec.ServerSentEvent;
+import java.util.function.BiConsumer;
 import java.util.Map;
 
 import static org.bsc.langgraph4j.StateGraph.END;
@@ -71,6 +73,10 @@ public class CodeGenWorkflow {
      * 执行工作流
      */
     public WorkflowContext executeWorkflow(String originalPrompt) {
+        return runWorkflow(originalPrompt, (number, step) -> { });
+    }
+
+    private WorkflowContext runWorkflow(String originalPrompt, BiConsumer<Integer, String> progress) {
         CompiledGraph<MessagesState<String>> workflow = createWorkflow();
 
         // 初始化 WorkflowContext
@@ -92,138 +98,58 @@ public class CodeGenWorkflow {
             WorkflowContext currentContext = WorkflowContext.getContext(step.state());
             if (currentContext != null) {
                 finalContext = currentContext;
+                progress.accept(stepCounter, currentContext.getCurrentStep());
                 log.info("完成步骤: {}", currentContext.getCurrentStep());
             }
             stepCounter++;
         }
         log.info("代码生成工作流执行完成！");
+        if (finalContext == null || finalContext.getGenerationId() == null ||
+                finalContext.getQualityResult() == null || !Boolean.TRUE.equals(finalContext.getQualityResult().getIsValid())) {
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "工作流未通过质检");
+        }
         return finalContext;
     }
 
-    /**
-     * 执行工作流（Flux 流式输出版本）
-     */
-    public Flux<String> executeWorkflowWithFlux(String originalPrompt) {
-        return Flux.create(sink -> {
-            Thread.startVirtualThread(() -> {
-                try {
-                    CompiledGraph<MessagesState<String>> workflow = createWorkflow();
-                    WorkflowContext initialContext = WorkflowContext.builder()
-                            .originalPrompt(originalPrompt)
-                            .currentStep("初始化")
-                            .build();
-                    sink.next(formatSseEvent("workflow_start", Map.of(
-                            "message", "开始执行代码生成工作流",
-                            "originalPrompt", originalPrompt
-                    )));
-                    GraphRepresentation graph = workflow.getGraph(GraphRepresentation.Type.MERMAID);
-                    log.info("工作流图:\n{}", graph.content());
-
-                    int stepCounter = 1;
-                    for (NodeOutput<MessagesState<String>> step : workflow.stream(
-                            Map.of(WorkflowContext.WORKFLOW_CONTEXT_KEY, initialContext))) {
-                        log.info("--- 第 {} 步完成 ---", stepCounter);
-                        WorkflowContext currentContext = WorkflowContext.getContext(step.state());
-                        if (currentContext != null) {
-                            sink.next(formatSseEvent("step_completed", Map.of(
-                                    "stepNumber", stepCounter,
-                                    "currentStep", currentContext.getCurrentStep()
-                            )));
-                            log.info("完成步骤: {}", currentContext.getCurrentStep());
-                        }
-                        stepCounter++;
-                    }
-                    sink.next(formatSseEvent("workflow_completed", Map.of(
-                            "message", "代码生成工作流执行完成！"
-                    )));
-                    log.info("代码生成工作流执行完成！");
-                    sink.complete();
-                } catch (Exception e) {
-                    log.error("工作流执行失败: {}", e.getMessage(), e);
-                    sink.next(formatSseEvent("workflow_error", Map.of(
-                            "error", e.getMessage(),
-                            "message", "工作流执行失败"
-                    )));
-                    sink.error(e);
-                }
-            });
-        });
-    }
-
-    /**
-     * 格式化 SSE 事件的辅助方法
-     */
-    private String formatSseEvent(String eventType, Object data) {
-        try {
-            String jsonData = JSONUtil.toJsonStr(data);
-            return "event: " + eventType + "\ndata: " + jsonData + "\n\n";
-        } catch (Exception e) {
-            log.error("格式化 SSE 事件失败: {}", e.getMessage(), e);
-            return "event: error\ndata: {\"error\":\"格式化失败\"}\n\n";
-        }
-    }
-
-    /**
-     * 执行工作流（SSE 流式输出版本）
-     */
-    public SseEmitter executeWorkflowWithSse(String originalPrompt) {
-        SseEmitter emitter = new SseEmitter(30 * 60 * 1000L);
-        Thread.startVirtualThread(() -> {
+    /** Stream typed events. Spring writes the SSE framing once, including the event name. */
+    public Flux<ServerSentEvent<String>> executeWorkflowWithFlux(String prompt) {
+        return Flux.create(sink -> Thread.startVirtualThread(() -> {
             try {
-                CompiledGraph<MessagesState<String>> workflow = createWorkflow();
-                WorkflowContext initialContext = WorkflowContext.builder()
-                        .originalPrompt(originalPrompt)
-                        .currentStep("初始化")
-                        .build();
-                sendSseEvent(emitter, "workflow_start", Map.of(
-                        "message", "开始执行代码生成工作流",
-                        "originalPrompt", originalPrompt
-                ));
-                GraphRepresentation graph = workflow.getGraph(GraphRepresentation.Type.MERMAID);
-                log.info("工作流图:\n{}", graph.content());
-
-                int stepCounter = 1;
-                for (NodeOutput<MessagesState<String>> step : workflow.stream(
-                        Map.of(WorkflowContext.WORKFLOW_CONTEXT_KEY, initialContext))) {
-                    log.info("--- 第 {} 步完成 ---", stepCounter);
-                    WorkflowContext currentContext = WorkflowContext.getContext(step.state());
-                    if (currentContext != null) {
-                        sendSseEvent(emitter, "step_completed", Map.of(
-                                "stepNumber", stepCounter,
-                                "currentStep", currentContext.getCurrentStep()
-                        ));
-                        log.info("完成步骤: {}", currentContext.getCurrentStep());
+                sink.next(event("workflow_start", Map.of("message", "开始执行代码生成工作流")));
+                WorkflowContext result = runWorkflow(prompt, (number, step) -> {
+                    if (!sink.isCancelled()) {
+                        sink.next(event("step_completed", Map.of("stepNumber", number, "currentStep", step)));
                     }
-                    stepCounter++;
-                }
-                sendSseEvent(emitter, "workflow_completed", Map.of(
-                        "message", "代码生成工作流执行完成！"
-                ));
-                log.info("代码生成工作流执行完成！");
-                emitter.complete();
-            } catch (Exception e) {
-                log.error("工作流执行失败: {}", e.getMessage(), e);
-                sendSseEvent(emitter, "workflow_error", Map.of(
-                        "error", e.getMessage(),
-                        "message", "工作流执行失败"
-                ));
-                emitter.completeWithError(e);
+                });
+                sink.next(event("workflow_completed", Map.of(
+                        "message", "生成完成",
+                        "generationId", result.getGenerationId().toString(),
+                        "generationType", result.getGenerationType().getValue(),
+                        "generationAttempts", result.getGenerationAttempts())));
+            } catch (Exception ex) {
+                log.error("工作流执行失败", ex);
+                sink.next(event("workflow_error", Map.of("message", "生成或质检失败，请检查配置后重试")));
+            } finally {
+                sink.complete();
             }
-        });
-        return emitter;
+        }));
     }
 
-    /**
-     * 发送 SSE 事件的辅助方法
-     */
-    private void sendSseEvent(SseEmitter emitter, String eventType, Object data) {
-        try {
-            emitter.send(SseEmitter.event()
-                    .name(eventType)
-                    .data(data));
-        } catch (IOException e) {
-            log.error("发送 SSE 事件失败: {}", e.getMessage(), e);
-        }
+    private ServerSentEvent<String> event(String name, Object body) {
+        return ServerSentEvent.<String>builder().event(name).data(JSONUtil.toJsonStr(body)).build();
+    }
+
+    public SseEmitter executeWorkflowWithSse(String prompt) {
+        SseEmitter emitter = new SseEmitter(30 * 60 * 1000L);
+        var subscription = executeWorkflowWithFlux(prompt).subscribe(event -> {
+            try {
+                emitter.send(SseEmitter.event().name(event.event()).data(event.data()));
+            } catch (IOException ex) {
+                emitter.completeWithError(ex);
+            }
+        }, emitter::completeWithError, emitter::complete);
+        emitter.onCompletion(subscription::dispose);
+        return emitter;
     }
 
     /**
