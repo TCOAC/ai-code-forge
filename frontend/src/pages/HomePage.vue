@@ -197,10 +197,9 @@ const viewWork = (app: API.AppVO) => {
 }
 
 onMounted(() => {
-  loadFeaturedApps()
-  loadMyApps().finally(() => {
+  Promise.allSettled([loadFeaturedApps(), loadMyApps()]).then(() => {
     const hash = router.currentRoute.value.hash
-    if (hash === '#works' || hash === '#examples')
+    if (hash === '#works' || hash === '#examples' || hash === '#featured')
       nextTick(() => document.getElementById(hash.slice(1))?.scrollIntoView())
   })
 })
@@ -374,8 +373,11 @@ onMounted(() => {
           </a-space></template
         >
       </a-modal>
-      <div v-if="featuredApps.length" class="section">
+      <div id="featured" class="section">
         <h2 class="section-title">精选案例</h2>
+        <a-empty v-if="!featuredApps.length" description="暂无精选案例，管理员可在应用管理中设置精选。">
+          <a href="#examples">浏览示例作品</a>
+        </a-empty>
         <div class="featured-grid">
           <AppCard
             v-for="app in featuredApps"

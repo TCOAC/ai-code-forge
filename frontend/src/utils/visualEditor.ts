@@ -118,6 +118,8 @@ export class VisualEditor {
    * 处理来自 iframe 的消息
    */
   handleIframeMessage(event: MessageEvent) {
+    if (!this.isEditMode || !this.iframe?.contentWindow || event.source !== this.iframe.contentWindow ||
+        event.origin !== window.location.origin || !event.data?.data?.elementInfo) return
     const { type, data } = event.data
     switch (type) {
       case 'ELEMENT_SELECTED':
@@ -146,9 +148,11 @@ export class VisualEditor {
    * 注入编辑脚本到 iframe
    */
   private injectEditScript() {
-    if (!this.iframe) return
-
+    const frame = this.iframe
+    if (!frame || !this.isEditMode) return
+    let retries = 20
     const waitForIframeLoad = () => {
+      if (!this.isEditMode || this.iframe !== frame || !frame.isConnected) return
       try {
         if (this.iframe!.contentWindow && this.iframe!.contentDocument) {
           // 检查是否已经注入过脚本
@@ -165,7 +169,7 @@ export class VisualEditor {
           scriptElement.id = 'visual-edit-script'
           scriptElement.textContent = script
           this.iframe!.contentDocument.head.appendChild(scriptElement)
-        } else {
+        } else if (retries-- > 0) {
           setTimeout(waitForIframeLoad, 100)
         }
       } catch {
@@ -260,11 +264,9 @@ export class VisualEditor {
         function getElementInfo(element) {
           const rect = element.getBoundingClientRect();
           // 获取 HTML 文件名后面的部分（查询参数和锚点）
-          let pagePath = window.location.search + window.location.hash;
-          // 如果没有查询参数和锚点，则显示为空
-          if (!pagePath) {
-            pagePath = '';
-          }
+          const params = new URLSearchParams(window.location.search);
+          params.delete('_forgePreview');
+          const pagePath = (params.size ? '?' + params.toString() : '') + window.location.hash;
 
           return {
             tagName: element.tagName,

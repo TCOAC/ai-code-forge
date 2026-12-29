@@ -20,14 +20,14 @@
             ghost
             @click="downloadCode"
             :loading="downloading"
-            :disabled="!isOwner"
+            :disabled="!isOwner || isGenerating || !previewUrl"
         >
           <template #icon>
             <DownloadOutlined />
           </template>
           下载代码
         </a-button>
-        <a-button type="primary" @click="deployApp" :loading="deploying">
+        <a-button v-if="isOwner" type="primary" @click="deployApp" :loading="deploying" :disabled="isGenerating || !previewUrl">
           <template #icon>
             <CloudUploadOutlined />
           </template>
@@ -152,6 +152,7 @@
           <div class="preview-actions">
             <a-button
                 v-if="isOwner && previewUrl"
+                :disabled="isGenerating || !previewReady"
                 type="link"
                 :danger="isEditMode"
                 @click="toggleEditMode"
@@ -163,6 +164,7 @@
               </template>
               {{ isEditMode ? '退出编辑' : '编辑模式' }}
             </a-button>
+            <a-button v-if="previewUrl" type="link" :disabled="isGenerating || isEditMode" @click="updatePreview">刷新预览</a-button>
             <a-button v-if="previewUrl" type="link" @click="openInNewTab">
               <template #icon>
                 <ExportOutlined />
@@ -289,7 +291,7 @@ const visualEditor = new VisualEditor({
 
 // 权限相关
 const isOwner = computed(() => {
-  return appInfo.value?.userId === loginUserStore.loginUser.id
+  return !!appInfo.value?.userId && String(appInfo.value.userId) === String(loginUserStore.loginUser.id)
 })
 
 const isAdmin = computed(() => {
@@ -454,12 +456,8 @@ const sendMessage = async () => {
   })
 
   // 发送消息后，清除选中元素并退出编辑模式
-  if (selectedElementInfo.value) {
-    clearSelectedElement()
-    if (isEditMode.value) {
-      toggleEditMode()
-    }
-  }
+  if (selectedElementInfo.value) clearSelectedElement()
+  if (isEditMode.value) toggleEditMode()
 
   // 添加AI消息占位符
   const reply = reactive<Message>({
@@ -594,8 +592,8 @@ const updatePreview = () => {
   if (appId.value) {
     const codeGenType = appInfo.value?.codeGenType || CodeGenTypeEnum.HTML
     const newPreviewUrl = getStaticPreviewUrl(codeGenType, appId.value)
-    previewUrl.value = newPreviewUrl
-    previewReady.value = true
+    previewReady.value = false
+    previewUrl.value = newPreviewUrl + '?_forgePreview=' + Date.now()
   }
 }
 

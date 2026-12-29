@@ -92,6 +92,8 @@ const originItems = [
   },
   { key: '/#works', label: '我的作品', title: '我的作品' },
   { key: '/#examples', label: '示例作品', title: '示例作品' },
+  { key: '/#featured', label: '精选案例', title: '精选案例' },
+  { key: '/admin/monitor', label: '系统监控', title: '系统监控' },
   {
     key: '/admin/userManage',
     label: '用户管理',

@@ -92,6 +92,9 @@ class Fixture(BaseHTTPRequestHandler):
             for i in range(0, len(code), 32):
                 chunk(dict(content=code[i : i + 32]))
             chunk({}, "stop")
+        # A final usage-only event, as returned by OpenAI-compatible streaming models.
+        usage = dict(prompt_tokens=8, completion_tokens=4, total_tokens=12)
+        self.wfile.write(("data: " + json.dumps(dict(payload, choices=[], usage=usage)) + "\n\n").encode())
         self.wfile.write(b"data: [DONE]\n\n")
 
 

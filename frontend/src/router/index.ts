@@ -12,6 +12,11 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
+      path: '/admin/monitor',
+      name: '系统监控',
+      component: () => import('@/pages/admin/MonitorPage.vue'),
+    },
+    {
       path: '/',
       name: '主页',
       component: HomePage,
